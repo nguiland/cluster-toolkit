@@ -1,0 +1,116 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/nguiland/cluster-toolkit/internal/config"
+	"github.com/nguiland/cluster-toolkit/internal/deploy"
+	"github.com/nguiland/cluster-toolkit/internal/execx"
+	"github.com/nguiland/cluster-toolkit/internal/pipeline"
+	"github.com/nguiland/cluster-toolkit/internal/system"
+)
+
+const version = "1.0.0"
+
+func showVersion(
+	_ context.Context,
+	_ config.Config,
+	_ []string,
+	_ execx.Runner,
+) error {
+	fmt.Println(version)
+	return nil
+}
+
+func deployEnvironment(
+	ctx context.Context,
+	cfg config.Config,
+	args []string,
+	runner execx.Runner,
+) error {
+	if len(args) != 2 {
+		return fmt.Errorf("Usage: nguiland deploy <environment> <namespace>")
+	}
+
+	return deploy.New(cfg, runner).Deploy(ctx, args[0], args[1])
+}
+
+func executePipeline(
+	ctx context.Context,
+	cfg config.Config,
+	args []string,
+	runner execx.Runner,
+) error {
+	if len(args) != 4 {
+		return fmt.Errorf(
+			"Usage: nguiland pipeline <namespace> <bootstrap-namespace> <manifest-relative-path> <bootstrap-organization>",
+		)
+	}
+
+	return (pipeline.Runner{
+		Cmd:            runner,
+		MonitorEnabled: cfg.WaitResourceAnimate,
+	}).Run(ctx, args[0], args[1], args[2], args[3])
+}
+
+func setupCluster(
+	ctx context.Context,
+	cfg config.Config,
+	args []string,
+	runner execx.Runner,
+) error {
+	if len(args) != 2 {
+		return fmt.Errorf("Usage: nguiland run <cluster> <branch>")
+	}
+
+	if err := system.Run(ctx, cfg, runner, args[0], args[1]); err != nil {
+		return err
+	}
+
+	return deploy.New(cfg, runner).Deploy(ctx, args[0], args[0])
+}
+
+func installService(
+	ctx context.Context,
+	cfg config.Config,
+	args []string,
+	_ execx.Runner,
+) error {
+	if len(args) > 1 {
+		return fmt.Errorf("Usage: nguiland install [host]")
+	}
+
+	addr := ""
+	if len(args) == 1 {
+		addr = args[0]
+	}
+
+	return system.Install(ctx, cfg, addr)
+}
+
+func teardownEnvironment(
+	ctx context.Context,
+	_ config.Config,
+	args []string,
+	runner execx.Runner,
+) error {
+	if len(args) != 0 {
+		return fmt.Errorf("Usage: nguiland teardown")
+	}
+
+	return system.Teardown(ctx, runner)
+}
+
+func resetKubeadm(
+	ctx context.Context,
+	_ config.Config,
+	args []string,
+	runner execx.Runner,
+) error {
+	if len(args) != 0 {
+		return fmt.Errorf("Usage: nguiland reset-kubeadm")
+	}
+
+	return system.ResetKubeadm(ctx, runner)
+}

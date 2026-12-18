@@ -1,0 +1,96 @@
+# Nguiland Go deployment toolkit
+
+This is a modular Go implementation of the supplied Bash deployment toolkit. The archive includes the supplied `scripts/`, `pipelineruns/`, and `on-premises/` resources, so the project can be extracted and run as a self-contained operations bundle (subject to the external runtime prerequisites below).
+
+## Quick start
+
+Run commands from the extracted root directory:
+
+```sh
+./run.sh version
+./run.sh deploy local local
+./run.sh setup local main
+./run.sh pipeline local platform go-docker/git-event-listener.yaml platform
+./run.sh port-forward platform
+./run.sh port-forward --no-detach platform
+./run.sh install localhost
+```
+
+`teardown` and `reset-kubeadm` are destructive operations. `setup` prompts before using the configured SOPS age key.
+
+## Kubernetes resource-wait animation
+
+The same shared monitor is used for Kubernetes resource waits throughout deployment and setup—not only PipelineRuns. It covers waits for resources to exist and for conditions such as `Ready` and `Succeeded`, including Flux resources, workloads, repositories, and Tekton PipelineRuns. Concurrent waits appear together in one task panel.
+
+The deployment publishes the registry-provisioner image/chart and git-event-listener image/chart in parallel pairs, so those PipelineRuns are shown concurrently as well.
+
+The terminal renderer uses Bubble Tea's alternate screen. It shows application and subprocess logs in a scrollable upper pane and the live Kubernetes resource-wait task panel below it. Spinner frames replace one another in place; terminal resize events recalculate the layout without restarting the animation.
+
+Use the arrow keys or Page Up/Page Down to scroll logs, and End to return to the newest lines. When monitoring ends, the normal terminal screen is restored and the captured log output is replayed there. Set `WAIT_K8S_RESOURCE_ANIMATE=false` to disable the dashboard.
+
+## PipelineRun manifests
+
+PipelineRun manifests are organized by the Tekton Pipeline they reference:
+
+```text
+pipelineruns/
+├── go-docker/
+│   ├── forgejo-registry-provisioner.yaml
+│   └── git-event-listener.yaml
+└── helm-publish/
+    ├── forgejo-registry-provisioner.yaml
+    └── git-event-listener.yaml
+```
+
+The directory identifies the Tekton Pipeline, while the filename identifies the application being built or published.
+
+The Go CLI discovers the `pipelineruns/` directory by searching the current working directory and its parent directories. You can also configure an explicit manifest root through `Runner.ManifestRoot`.
+
+The supplied PipelineRun manifests set `metadata.namespace` to `${ENVIRONMENT}`. The original Bash `pipelines.sh` waits for completion in the bootstrap namespace. The Go implementation preserves that behavior: it creates the PipelineRun using the environment namespace and waits for it using the bootstrap namespace. Ensure these namespaces are consistent with your deployment configuration.
+
+## Included operational resources
+
+- `pipelineruns/`: Tekton PipelineRun manifests for infrastructure services.
+- `on-premises/systemd/port-forward.service`: the systemd unit template used by `install`.
+- `on-premises/nginx/nguiland.org`: Nginx virtual-host configuration.
+- `on-premises/wireguard/`: WireGuard client/server configuration templates.
+
+The Go CLI uses the PipelineRun manifests and systemd unit. The Nginx and WireGuard files are included as operational configuration assets; the CLI does not automatically install or modify Nginx or WireGuard.
+
+The Nginx template proxies to `10.0.0.2` and ports `9001`–`9005`; the Go port-forward watchdog currently manages only `9001` (Keycloak) and `9002` (Forgejo), matching the supplied Bash script. If the Nginx host reaches the cluster through the supplied WireGuard client address, set `NGUILAND_PORT_FORWARD_HOST=10.0.0.2` (or pass that address to `install`). Ports `9003`–`9005` need a separately managed forwarding path if those upstreams are required.
+
+## Runtime dependencies
+
+The same operational tools used by the scripts must be installed and configured: `kubectl`, `flux`, and, for Docker Desktop local-cluster operations, `docker`. Port forwarding additionally uses `lsof`, `pgrep`, and `kill`. The `install` command is for systemd-based Linux and requires `systemctl` and `sudo`. `reset-kubeadm` requires a Linux kubeadm host and sudo access.
+
+## Build from source
+
+Requires Go 1.22 or newer:
+
+```sh
+./build.sh
+./run.sh version
+```
+
+The archive does not include prebuilt executables. `run.sh` builds for the current OS and architecture when Go is installed. The first build downloads the Bubble Tea dependency, so network access is required unless the Go module is already cached.
+
+## Configuration
+
+- `NGUILAND_PORT_FORWARD_HOST` (default `localhost`)
+- `NGUILAND_ENABLE_PORT_FORWARD` (`true` / `false`; otherwise enabled for `local` and `int`)
+- `NGUILAND_BOOTSTRAP_NAMESPACE` (default `platform`)
+- `NGUILAND_LOCAL_CLUSTER_PROVIDER` (default `docker-desktop` for `local`)
+- `NGUILAND_DOCKER_DESKTOP_NODE` (default `desktop-control-plane`)
+- `NGUILAND_PORT_FORWARD_LOG_FILE` (default `port-forward.log`)
+- `SOPS_AGE_KEY_FILE`
+- `WAIT_K8S_RESOURCE_ANIMATE` (`false` disables Kubernetes resource-wait animation)
+
+### Kubernetes resource-wait animation
+
+Kubernetes resource-wait progress is rendered in the terminal's alternate screen buffer.
+
+The upper pane shows captured application and subprocess logs; the lower pane shows the live resource-wait task states and spinner. Use ↑/↓ or Page Up/Page Down to scroll the log pane and End to follow the latest output. Bubble Tea handles terminal resize events and redraws the frame in place. On exit, the previous terminal screen is restored and all captured output is replayed to the normal terminal.
+
+When stdout is not an interactive terminal (for example, when output is captured by an IDE, CI job, or redirected to a file), animation is disabled automatically. In that mode, the monitor prints one status line per task event instead of emitting repeated spinner frames. Set `WAIT_K8S_RESOURCE_ANIMATE=false` to disable monitor output entirely.
+
+On Apple Silicon (M-series), `./run.sh` creates a native `darwin/arm64` executable locally.
