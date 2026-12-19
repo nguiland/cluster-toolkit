@@ -6,11 +6,10 @@ import (
 
 	"github.com/nguiland/cluster-toolkit/internal/execx"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
+	"github.com/nguiland/cluster-toolkit/internal/toolname"
 )
 
 type Command string
-
-const binary = "kubectl"
 
 const (
 	CommandAnnotate    Command = "annotate"
@@ -76,7 +75,7 @@ func PipeQuietStdout(ctx context.Context, runner execx.Runner, command Command, 
 	return runner.PipeQuietStdout(
 		ctx,
 		input,
-		binary,
+		toolname.Kubectl,
 		append([]string{string(command)}, args...)...,
 	)
 }
@@ -84,7 +83,7 @@ func PipeQuietStdout(ctx context.Context, runner execx.Runner, command Command, 
 func PortForward(ctx context.Context, runner execx.Runner, args PortForwardArgs) *exec.Cmd {
 	return runner.CommandContext(
 		ctx,
-		binary,
+		toolname.Kubectl,
 		string(CommandPortForward),
 		"--address="+args.Host,
 		"svc/"+args.Service,
@@ -117,7 +116,7 @@ func WaitQuietStdout(ctx context.Context, runner execx.Runner, args ...string) e
 func output(ctx context.Context, runner execx.Runner, command Command, args ...string) (string, error) {
 	return runner.Output(
 		ctx,
-		binary,
+		toolname.Kubectl,
 		append([]string{string(command)}, args...)...,
 	)
 }
@@ -125,7 +124,7 @@ func output(ctx context.Context, runner execx.Runner, command Command, args ...s
 func run(ctx context.Context, runner execx.Runner, command Command, args ...string) error {
 	return runner.Run(
 		ctx,
-		binary,
+		toolname.Kubectl,
 		append([]string{string(command)}, args...)...,
 	)
 }
@@ -133,7 +132,7 @@ func run(ctx context.Context, runner execx.Runner, command Command, args ...stri
 func runQuietStdout(ctx context.Context, runner execx.Runner, command Command, args ...string) error {
 	return runner.RunQuietStdout(
 		ctx,
-		binary,
+		toolname.Kubectl,
 		append([]string{string(command)}, args...)...,
 	)
 }
