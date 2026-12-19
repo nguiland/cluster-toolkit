@@ -7,6 +7,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/nguiland/cluster-toolkit/internal/config"
 	"github.com/nguiland/cluster-toolkit/internal/execx"
 	"github.com/nguiland/cluster-toolkit/internal/infra"
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
@@ -24,7 +25,7 @@ var errInstallationCancelled = fmt.Errorf("Installation cancelled")
 
 func readAgeKey(path string) (string, error) {
 	if path == "" {
-		return "", fmt.Errorf("SOPS_AGE_KEY_FILE must point to an existing age private key file")
+		return "", fmt.Errorf("%s must point to an existing age private key file", config.EnvSopsAgeKey)
 	}
 
 	file, err := os.Open(path)
@@ -51,7 +52,8 @@ func readAgeKey(path string) (string, error) {
 func confirmAgeKey(path string) bool {
 	fmt.Fprintf(
 		logx.TerminalWriter(os.Stdout),
-		"The SOPS_AGE_KEY_FILE variable points to %q. Use this key for deployment? [y/n] ",
+		"The %s variable points to %q. Use this key for deployment? [y/n] ",
+		config.EnvSopsAgeKey,
 		path,
 	)
 

@@ -11,8 +11,6 @@ const (
 
 	defaultHost = "localhost"
 
-	hostEnvVar = "NGUILAND_PORT_FORWARD_HOST"
-
 	logFileMode = 0600
 )
 

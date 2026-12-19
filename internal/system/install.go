@@ -44,14 +44,14 @@ func Install(ctx context.Context, cfg config.Config, address string) error {
 	bootstrap := cfg.BootstrapNamespace
 
 	service := strings.NewReplacer(
-		"${USER}", userName,
-		"$USER", userName,
-		"${NGUILAND_OPS_DEPLOY_DIR}", root,
-		"$NGUILAND_OPS_DEPLOY_DIR", root,
-		"${NGUILAND_PORT_FORWARD_HOST}", address,
-		"$NGUILAND_PORT_FORWARD_HOST", address,
-		"${NGUILAND_BOOTSTRAP_NAMESPACE}", bootstrap,
-		"$NGUILAND_BOOTSTRAP_NAMESPACE", bootstrap,
+		"${"+config.EnvUser+"}", userName,
+		"$"+config.EnvUser, userName,
+		"${"+config.EnvOpsDeployDir+"}", root,
+		"$"+config.EnvOpsDeployDir, root,
+		"${"+config.EnvPortForwardHost+"}", address,
+		"$"+config.EnvPortForwardHost, address,
+		"${"+config.EnvBootstrapNamespace+"}", bootstrap,
+		"$"+config.EnvBootstrapNamespace, bootstrap,
 	).Replace(string(data))
 
 	if exe, err := os.Executable(); err == nil {
@@ -94,7 +94,7 @@ func findDeployRoot() (string, error) {
 }
 
 func currentUsername() string {
-	if name := os.Getenv("USER"); name != "" {
+	if name := os.Getenv(config.EnvUser); name != "" {
 		return name
 	}
 
