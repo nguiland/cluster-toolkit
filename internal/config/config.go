@@ -23,14 +23,14 @@ type Config struct {
 
 func Load() Config {
 	return Config{
-		BootstrapNamespace:   get("NGUILAND_BOOTSTRAP_NAMESPACE", infra.NamespacePlatform),
-		LocalClusterProvider: get("NGUILAND_LOCAL_CLUSTER_PROVIDER", DockerDesktopProvider),
-		PortForwardHost:      get("NGUILAND_PORT_FORWARD_HOST", "localhost"),
-		PortForwardSetting:   get("NGUILAND_ENABLE_PORT_FORWARD", ""),
-		PortForwardLogFile:   filepath.Clean(get("NGUILAND_PORT_FORWARD_LOG_FILE", "port-forward.log")),
-		DockerDesktopNode:    get("NGUILAND_DOCKER_DESKTOP_NODE", "desktop-control-plane"),
-		SopsAgeKeyFile:       get("SOPS_AGE_KEY_FILE", ""),
-		WaitResourceAnimate:  getBool("WAIT_K8S_RESOURCE_ANIMATE", true),
+		BootstrapNamespace:   get(EnvBootstrapNamespace, infra.NamespacePlatform),
+		LocalClusterProvider: get(EnvLocalClusterProvider, DockerDesktopProvider),
+		PortForwardHost:      get(EnvPortForwardHost, "localhost"),
+		PortForwardSetting:   get(EnvEnablePortForward, ""),
+		PortForwardLogFile:   filepath.Clean(get(EnvPortForwardLogFile, "port-forward.log")),
+		DockerDesktopNode:    get(EnvDockerDesktopNode, "desktop-control-plane"),
+		SopsAgeKeyFile:       get(EnvSopsAgeKey, ""),
+		WaitResourceAnimate:  getBool(EnvWaitK8sResourceAnimate, true),
 	}
 }
 

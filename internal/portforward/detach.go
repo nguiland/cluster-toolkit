@@ -99,7 +99,7 @@ func startWatchdog(
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Env = append(
 		os.Environ(),
-		hostEnvVar+"="+host,
+		config.EnvPortForwardHost+"="+host,
 	)
 	cmd.Stdout = f
 	cmd.Stderr = f

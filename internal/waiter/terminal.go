@@ -10,6 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/nguiland/cluster-toolkit/internal/config"
 	"github.com/nguiland/cluster-toolkit/internal/logx"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -197,7 +198,7 @@ func (m *Monitor) startUI() {
 }
 
 func isInteractiveTerminal() bool {
-	if os.Getenv("TERM") == "" || os.Getenv("TERM") == "dumb" {
+	if os.Getenv(config.EnvTerm) == "" || os.Getenv(config.EnvTerm) == "dumb" {
 		return false
 	}
 	out, e1 := os.Stdout.Stat()

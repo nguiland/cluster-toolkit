@@ -21,7 +21,7 @@ func Enabled(cfg config.Config, environment string) bool {
 		}
 		return false
 	default:
-		logx.Warn("Invalid NGUILAND_ENABLE_PORT_FORWARD value; expected true or false. Port forwarding is disabled")
+		logx.Warn("Invalid " + config.EnvEnablePortForward + " value; expected true or false. Port forwarding is disabled")
 		return false
 	}
 }
