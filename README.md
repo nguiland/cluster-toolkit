@@ -61,11 +61,13 @@ The Nginx template proxies to `10.0.0.2` and ports `9001`–`9005`; the Go port-
 
 ## Runtime dependencies
 
-The same operational tools used by the scripts must be installed and configured: `kubectl`, `flux`, and, for Docker Desktop local-cluster operations, `docker`. Port forwarding additionally uses `lsof`, `pgrep`, and `kill`. The `install` command is for systemd-based Linux and requires `systemctl` and `sudo`. `reset-kubeadm` requires a Linux kubeadm host and sudo access.
+The toolkit requires Kubernetes v1.37.0 or newer, kubectl v1.36.1 or newer, and Flux CLI v2.10.2 or newer when running `setup` or `teardown`. It uses compatible tools on `PATH` when available. Otherwise, it downloads official releases, verifies their SHA-256 checksums, and caches them under `~/.cache/nguiland/tools`. If kubectl is outside the supported one-minor-version skew, it downloads the matching server version. Downloading requires network access. The toolkit does not modify the user's `PATH`.
+
+Docker must be installed and configured for Docker Desktop local-cluster operations. Port forwarding additionally uses `lsof`, `pgrep`, and `kill`. The `install` command is for systemd-based Linux and requires `systemctl` and `sudo`. `reset-kubeadm` requires a Linux host with kubeadm v1.37.0 or newer and sudo access. These system dependencies are not installed automatically.
 
 ## Build from source
 
-Requires Go 1.22 or newer:
+Requires Go 1.26 or newer:
 
 ```sh
 ./build.sh

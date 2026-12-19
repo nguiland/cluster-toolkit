@@ -9,6 +9,9 @@ import (
 )
 
 func (m Manager) Watch(ctx context.Context, cfg config.Config, namespace, host string) error {
+	if err := checkRequirements(false); err != nil {
+		return err
+	}
 	ticker := time.NewTicker(watchInterval)
 	defer ticker.Stop()
 

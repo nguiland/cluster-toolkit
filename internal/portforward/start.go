@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/nguiland/cluster-toolkit/internal/config"
+	"github.com/nguiland/cluster-toolkit/internal/execx"
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/logx"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
@@ -59,7 +60,7 @@ func (m Manager) startOne(
 
 	args.Target = target
 
-	return startForward(args, cfg.PortForwardLogFile)
+	return startForward(m.Runner, args, cfg.PortForwardLogFile)
 }
 
 func (m Manager) checkExistingForward(
@@ -134,8 +135,8 @@ func (m Manager) serviceTargetPort(
 	return target, nil
 }
 
-func startForward(args kubectl.PortForwardArgs, logPath string) error {
-	cmd := kubectl.PortForward(context.Background(), args)
+func startForward(runner execx.Runner, args kubectl.PortForwardArgs, logPath string) error {
+	cmd := kubectl.PortForward(context.Background(), runner, args)
 
 	f, err := os.OpenFile(
 		logPath,

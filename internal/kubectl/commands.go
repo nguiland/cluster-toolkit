@@ -81,8 +81,8 @@ func PipeQuietStdout(ctx context.Context, runner execx.Runner, command Command, 
 	)
 }
 
-func PortForward(ctx context.Context, args PortForwardArgs) *exec.Cmd {
-	return exec.CommandContext(
+func PortForward(ctx context.Context, runner execx.Runner, args PortForwardArgs) *exec.Cmd {
+	return runner.CommandContext(
 		ctx,
 		binary,
 		string(CommandPortForward),

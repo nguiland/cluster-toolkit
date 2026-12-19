@@ -11,6 +11,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/logx"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
+	"github.com/nguiland/cluster-toolkit/internal/tooling"
 )
 
 const (
@@ -35,6 +36,9 @@ const (
 )
 
 func ResetKubeadm(ctx context.Context, runner execx.Runner) error {
+	if err := tooling.CheckKubeadmVersion(ctx); err != nil {
+		return err
+	}
 	home, err := kubeConfigDir()
 	if err != nil {
 		return err
@@ -47,6 +51,12 @@ func ResetKubeadm(ctx context.Context, runner execx.Runner) error {
 	if err := configureKubeConfig(ctx, runner, home); err != nil {
 		return err
 	}
+
+	tools, err := tooling.Prepare(ctx, false, true)
+	if err != nil {
+		return err
+	}
+	runner.Kubectl = tools.Kubectl
 
 	if err := configureNode(ctx, runner); err != nil {
 		return err
