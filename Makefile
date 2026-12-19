@@ -3,11 +3,12 @@ GO ?= go
 BINARY := nguiland
 CMD := ./cmd/nguiland
 BIN_DIR := bin
+DIST_DIR := dist
 
 # Platforms supported by the prebuilt-binary launcher.
 PLATFORMS ?= darwin/arm64 darwin/amd64 linux/arm64 linux/amd64
 
-.PHONY: all build build-all run test vet fmt fmt-check check clean
+.PHONY: all build build-all dist run test vet fmt fmt-check check clean
 
 all: check build
 
@@ -25,6 +26,10 @@ build-all:
 		mkdir -p "$$(dirname "$$output")"; \
 		GOOS=$$os GOARCH=$$arch $(GO) build -trimpath -o "$$output" $(CMD); \
 	done
+
+dist: build-all
+	mkdir -p $(DIST_DIR)
+	tar -czf $(DIST_DIR)/cluster-toolkit.tar.gz README.md run.sh on-premises pipelineruns $(foreach platform,$(PLATFORMS),$(BIN_DIR)/$(subst /,-,$(platform))/$(BINARY))
 
 run:
 	$(GO) run $(CMD) $(ARGS)
@@ -45,4 +50,4 @@ fmt-check:
 check: fmt-check vet test
 
 clean:
-	rm -rf $(BIN_DIR)
+	rm -rf $(BIN_DIR) $(DIST_DIR)

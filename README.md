@@ -1,6 +1,6 @@
 # Nguiland Go deployment toolkit
 
-This is a modular Go implementation of the supplied Bash deployment toolkit. The archive includes the supplied `scripts/`, `pipelineruns/`, and `on-premises/` resources, so the project can be extracted and run as a self-contained operations bundle (subject to the external runtime prerequisites below).
+This is a modular Go deployment toolkit. A distribution archive includes prebuilt executables, `pipelineruns/`, and `on-premises/` resources. Deployers do not need Go when using the archive.
 
 ## Quick start
 
@@ -67,14 +67,13 @@ Docker must be installed and configured for Docker Desktop local-cluster operati
 
 ## Build from source
 
-Requires Go 1.26 or newer:
+Building requires Go 1.26 or newer. To build a distribution for Linux and macOS on amd64 and arm64:
 
 ```sh
-./build.sh
-./run.sh version
+make dist
 ```
 
-The archive does not include prebuilt executables. `run.sh` builds for the current OS and architecture when Go is installed. The first build downloads the Bubble Tea dependency, so network access is required unless the Go module is already cached.
+The resulting `dist/cluster-toolkit.tar.gz` contains prebuilt executables and the required operational resources. Extract it and run `./run.sh` from its root. In a source checkout without a matching prebuilt executable, `run.sh` builds locally when Go is installed.
 
 ## Configuration
 
@@ -95,4 +94,4 @@ The upper pane shows captured application and subprocess logs; the lower pane sh
 
 When stdout is not an interactive terminal (for example, when output is captured by an IDE, CI job, or redirected to a file), animation is disabled automatically. In that mode, the monitor prints one status line per task event instead of emitting repeated spinner frames. Set `WAIT_K8S_RESOURCE_ANIMATE=false` to disable monitor output entirely.
 
-On Apple Silicon (M-series), `./run.sh` creates a native `darwin/arm64` executable locally.
+On Apple Silicon (M-series), the distribution uses the native `darwin/arm64` executable.

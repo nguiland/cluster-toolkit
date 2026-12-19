@@ -22,5 +22,5 @@ if command -v go >/dev/null 2>&1; then
 fi
 
 echo "No prebuilt binary for $OS-$ARCH and Go is not installed." >&2
-echo "Install Go 1.22+ and run ./build.sh, then retry ./run.sh." >&2
+echo "Use a distribution containing a prebuilt binary, or install Go 1.26+ and run make build-all." >&2
 exit 1

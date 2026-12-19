@@ -9,6 +9,7 @@
 *.so
 *.dylib
 bin/*
+/dist/
 __debug_*
 Dockerfile.cross
 
