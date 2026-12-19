@@ -51,7 +51,7 @@ func (r Runner) logFailureDetails(key types.NamespacedName) {
 	details, err := kubectl.Describe(
 		context.Background(),
 		r.Cmd,
-		string(resource.TypePipelineRun),
+		resource.TypePipelineRun,
 		key.Name,
 		kubectl.OptionNamespace,
 		key.Namespace,

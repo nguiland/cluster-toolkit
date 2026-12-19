@@ -158,7 +158,7 @@ func (a App) publishGitEventListener(ctx context.Context, state deploymentState)
 
 	if _, err := kubectl.Get(
 		ctx,
-		a.Runner, string(resource.TypeHelmRelease), infra.HelmReleaseGitEventListener,
+		a.Runner, resource.TypeHelmRelease, infra.HelmReleaseGitEventListener,
 		kubectl.OptionNamespace, state.bootstrapNamespace,
 	); err == nil {
 		chart := state.bootstrapNamespace + "-" + infra.HelmReleaseGitEventListener
@@ -187,7 +187,7 @@ func (a App) publishGitEventListener(ctx context.Context, state deploymentState)
 func (a App) verifyHandoff(ctx context.Context, namespace string) error {
 	raw, err := kubectl.Get(
 		ctx,
-		a.Runner, string(resource.TypeSecret), infra.SecretForgejoDockerConfig,
+		a.Runner, resource.TypeSecret, infra.SecretForgejoDockerConfig,
 		kubectl.OptionNamespace, namespace, kubectl.OptionOutput, kubectl.OutputJSON,
 	)
 	if err != nil {

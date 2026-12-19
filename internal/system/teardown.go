@@ -72,7 +72,7 @@ func scaleWorkloadsDown(ctx context.Context, runner execx.Runner) {
 	namespaces, err := listResources(
 		ctx,
 		runner,
-		string(resource.TypeNamespace),
+		resource.TypeNamespace,
 		"",
 	)
 	if err != nil {
@@ -87,7 +87,7 @@ func scaleWorkloadsDown(ctx context.Context, runner execx.Runner) {
 			resource.TypeDeployment,
 			resource.TypeStatefulset,
 		} {
-			workloads, err := listResources(ctx, runner, string(kind), namespace)
+			workloads, err := listResources(ctx, runner, kind, namespace)
 			if err != nil {
 				logx.Warn(fmt.Sprintf(
 					"Unable to list %s in %s/%s: %v",
@@ -105,7 +105,7 @@ func scaleWorkloadsDown(ctx context.Context, runner execx.Runner) {
 
 			if err := kubectl.Scale(
 				ctx,
-				runner, string(kind),
+				runner, kind,
 				"--all",
 				"--replicas=0",
 				kubectl.OptionNamespace, namespace,
@@ -138,7 +138,7 @@ func removeKyvernoConversionWebhooks(ctx context.Context, runner execx.Runner) {
 }
 
 func removeWebhooks(ctx context.Context, runner execx.Runner) {
-	for _, kind := range []string{
+	for _, kind := range []resource.Type{
 		"validatingwebhookconfigurations",
 		"mutatingwebhookconfigurations",
 	} {
@@ -202,10 +202,10 @@ func removeNamespaces(ctx context.Context, runner execx.Runner) {
 func listResources(
 	ctx context.Context,
 	runner execx.Runner,
-	kind string,
+	kind resource.Type,
 	namespace string,
 ) ([]string, error) {
-	args := []string{kind}
+	var args []string
 
 	if namespace != "" {
 		args = append(args, kubectl.OptionNamespace, namespace)
@@ -213,7 +213,7 @@ func listResources(
 
 	args = append(args, kubectl.OptionOutput, kubectl.OutputName)
 
-	output, err := kubectl.Get(ctx, runner, args...)
+	output, err := kubectl.Get(ctx, runner, kind, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +224,7 @@ func listResources(
 func namespaceExists(ctx context.Context, runner execx.Runner, namespace string) (bool, error) {
 	output, err := kubectl.Get(
 		ctx,
-		runner, string(resource.TypeNamespace), namespace,
+		runner, resource.TypeNamespace, namespace,
 		kubectl.OptionIgnoreNotFound,
 		kubectl.OptionOutput, kubectl.OutputName,
 	)

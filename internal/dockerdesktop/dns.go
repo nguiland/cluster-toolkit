@@ -64,7 +64,7 @@ func (d DockerDesktop) coreDNSCorefile(ctx context.Context) (string, error) {
 	return kubectl.Get(
 		ctx,
 		d.Runner,
-		string(resource.TypeConfigMap),
+		resource.TypeConfigMap,
 		infra.ConfigMapCoreDNS,
 		kubectl.OptionNamespace,
 		infra.NamespaceKubeSystem,
@@ -81,7 +81,7 @@ func (d DockerDesktop) nodeDNSUpstream(ctx context.Context) (string, error) {
 	upstream, err := kubectl.Get(
 		ctx,
 		d.Runner,
-		string(resource.TypeConfigMap),
+		resource.TypeConfigMap,
 		infra.ConfigMapLocalDNS,
 		kubectl.OptionNamespace,
 		infra.NamespaceLocal,
@@ -128,7 +128,7 @@ func (d DockerDesktop) clusterDNS(
 	clusterDNS, err := kubectl.Get(
 		ctx,
 		d.Runner,
-		string(resource.TypeService),
+		resource.TypeService,
 		infra.ServiceKubeDNS,
 		kubectl.OptionNamespace,
 		infra.NamespaceKubeSystem,
@@ -202,7 +202,7 @@ func (d DockerDesktop) ensureCoreDNSForward(
 	if err := kubectl.PatchQuietStdout(
 		ctx,
 		d.Runner,
-		string(resource.TypeKustomization),
+		resource.TypeKustomization,
 		infra.KustomizationCommon,
 		kubectl.OptionNamespace,
 		infra.NamespaceLocal,
@@ -299,7 +299,7 @@ func waitCoreDNS(
 			core, err := kubectl.Get(
 				ctx,
 				r,
-				string(resource.TypeConfigMap),
+				resource.TypeConfigMap,
 				infra.ConfigMapCoreDNS,
 				kubectl.OptionNamespace,
 				infra.NamespaceKubeSystem,
