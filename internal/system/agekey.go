@@ -69,7 +69,8 @@ func installAgeKey(ctx context.Context, runner execx.Runner, key string) error {
 		return err
 	}
 
-	defer os.Remove(file.Name())
+	tmpPath := file.Name()
+	defer os.Remove(tmpPath)
 
 	_ = file.Chmod(0600)
 	_, _ = file.WriteString(key + "\n")
@@ -79,7 +80,7 @@ func installAgeKey(ctx context.Context, runner execx.Runner, key string) error {
 		ctx,
 		runner, string(resource.TypeSecret), "generic", ageKeySecretName,
 		kubectl.OptionNamespace, infra.NamespaceFluxSystem,
-		kubectl.OptionFromFile+"=identity.agekey="+file.Name(),
+		kubectl.OptionFromFile+"=identity.agekey="+tmpPath,
 		kubectl.OptionDryRun+"=client",
 		kubectl.OptionOutput, kubectl.OutputYAML,
 	)
