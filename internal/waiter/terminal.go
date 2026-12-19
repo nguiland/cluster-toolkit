@@ -198,7 +198,8 @@ func (m *Monitor) startUI() {
 }
 
 func isInteractiveTerminal() bool {
-	if os.Getenv(config.EnvTerm) == "" || os.Getenv(config.EnvTerm) == "dumb" {
+	term := os.Getenv(config.EnvTerm)
+	if term == "" || term == "dumb" {
 		return false
 	}
 	out, e1 := os.Stdout.Stat()
