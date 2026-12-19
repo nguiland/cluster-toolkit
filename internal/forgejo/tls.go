@@ -21,7 +21,7 @@ func (c Client) waitForCertificates(ctx context.Context, namespace string) error
 		if _, err := kubectl.Get(
 			ctx,
 			c.Runner,
-			string(resource.TypeKustomization),
+			resource.TypeKustomization,
 			name,
 			kubectl.OptionNamespace,
 			namespace,
@@ -69,7 +69,7 @@ func (c Client) appendRootCA(ctx context.Context, roots *x509.CertPool) error {
 	if _, err := kubectl.Get(
 		ctx,
 		c.Runner,
-		string(resource.TypeSecret),
+		resource.TypeSecret,
 		infra.SecretRootCAPublic,
 		kubectl.OptionNamespace,
 		infra.NamespaceCertManager,
@@ -80,7 +80,7 @@ func (c Client) appendRootCA(ctx context.Context, roots *x509.CertPool) error {
 	raw, err := kubectl.Get(
 		ctx,
 		c.Runner,
-		string(resource.TypeSecret),
+		resource.TypeSecret,
 		infra.SecretRootCAPublic,
 		kubectl.OptionNamespace,
 		infra.NamespaceCertManager,

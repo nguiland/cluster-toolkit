@@ -23,7 +23,7 @@ func (c Client) Reconcile(ctx context.Context, ref resource.Reference) error {
 		return kubectl.AnnotateQuietStdout(
 			ctx,
 			c.Runner,
-			string(ref.Type),
+			ref.Type,
 			ref.Name,
 			kubectl.OptionNamespace,
 			ref.Namespace,
@@ -37,7 +37,7 @@ func (c Client) Reconcile(ctx context.Context, ref resource.Reference) error {
 	return kubectl.PatchQuietStdout(
 		ctx,
 		c.Runner,
-		string(ref.Type),
+		ref.Type,
 		ref.Name,
 		kubectl.OptionNamespace,
 		ref.Namespace,

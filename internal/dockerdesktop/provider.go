@@ -26,7 +26,7 @@ func New(cfg config.Config, runner execx.Runner) DockerDesktop {
 }
 
 func (d DockerDesktop) require(ctx context.Context) error {
-	if _, err := kubectl.Get(ctx, d.Runner, string(resource.TypeNode), d.Node); err != nil {
+	if _, err := kubectl.Get(ctx, d.Runner, resource.TypeNode, d.Node); err != nil {
 		return fmt.Errorf(
 			"Docker Desktop node %q is unavailable in Kubernetes",
 			d.Node,

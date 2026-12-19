@@ -14,7 +14,7 @@ func (c Client) Cleanup(ctx context.Context, bootstrapNamespace string) {
 	raw, err := kubectl.Get(
 		ctx,
 		c.Runner,
-		string(resource.TypeSecret),
+		resource.TypeSecret,
 		infra.SecretForgejoDockerConfig,
 		kubectl.OptionNamespace,
 		bootstrapNamespace,
@@ -56,7 +56,7 @@ func (c Client) Cleanup(ctx context.Context, bootstrapNamespace string) {
 		_ = kubectl.DeleteQuietStdout(
 			ctx,
 			c.Runner,
-			string(resource.TypeSecret),
+			resource.TypeSecret,
 			infra.SecretForgejoDockerConfig,
 			kubectl.OptionNamespace,
 			bootstrapNamespace,

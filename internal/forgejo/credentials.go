@@ -20,7 +20,7 @@ func (c Client) EnsureBootstrapCredentials(ctx context.Context, namespace, boots
 	raw, err := kubectl.Get(
 		ctx,
 		c.Runner,
-		string(resource.TypeSecret),
+		resource.TypeSecret,
 		infra.SecretForgejoDockerConfig,
 		kubectl.OptionNamespace,
 		bootstrapNamespace,
@@ -69,7 +69,7 @@ func (c Client) EnsureBootstrapCredentials(ctx context.Context, namespace, boots
 	creds, err := kubectl.Get(
 		ctx,
 		c.Runner,
-		string(resource.TypeSecret),
+		resource.TypeSecret,
 		infra.SecretForgejoAdmin,
 		kubectl.OptionNamespace,
 		bootstrapNamespace,

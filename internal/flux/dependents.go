@@ -12,7 +12,7 @@ func (c Client) Dependents(ctx context.Context, namespace, dependencyNamespace s
 	raw, err := kubectl.Get(
 		ctx,
 		c.Runner,
-		string(resource.TypeHelmRelease),
+		resource.TypeHelmRelease,
 		kubectl.OptionNamespace,
 		namespace,
 		kubectl.OptionOutput,

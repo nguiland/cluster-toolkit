@@ -75,7 +75,7 @@ func (w ResourceWaiter) check(
 		_, err := kubectl.Get(
 			ctx,
 			w.Runner,
-			string(ref.Type),
+			ref.Type,
 			ref.Name,
 			kubectl.OptionNamespace,
 			ref.Namespace,
@@ -102,7 +102,7 @@ func (w ResourceWaiter) getStatus(
 	raw, err := kubectl.Get(
 		ctx,
 		w.Runner,
-		string(ref.Type),
+		ref.Type,
 		ref.Name,
 		kubectl.OptionNamespace,
 		ref.Namespace,
