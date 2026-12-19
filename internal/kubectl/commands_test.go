@@ -71,3 +71,24 @@ func TestCommands_ResourceTypeIsProvided_PreserveArgumentOrder(t *testing.T) {
 		})
 	}
 }
+
+func TestPortForward_ResolvedKubectlIsProvided_UseResolvedExecutable(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("test kubectl uses a shell script")
+	}
+	path := filepath.Join(t.TempDir(), "kubectl")
+	if err := os.WriteFile(path, []byte("#!/bin/sh\nprintf '%s\\n' \"$@\"\n"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := PortForward(context.Background(), execx.Runner{Kubectl: path}, PortForwardArgs{
+		Host: "localhost", Port: "9001", Service: "example", Target: "80", Namespace: "platform",
+	})
+	output, err := cmd.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "port-forward\n--address=localhost\nsvc/example\n9001:80\n-n\nplatform\n"
+	if string(output) != want {
+		t.Errorf("arguments = %q, want %q", output, want)
+	}
+}

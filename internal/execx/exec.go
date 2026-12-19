@@ -10,12 +10,30 @@ import (
 	"strings"
 
 	"github.com/nguiland/cluster-toolkit/internal/logx"
+	"github.com/nguiland/cluster-toolkit/internal/toolname"
 )
 
-type Runner struct{}
+type Runner struct {
+	Kubectl string
+	Flux    string
+}
 
-func (Runner) Run(ctx context.Context, name string, args ...string) error {
-	c := exec.CommandContext(ctx, name, args...)
+func (r Runner) CommandContext(ctx context.Context, name string, args ...string) *exec.Cmd {
+	switch name {
+	case toolname.Kubectl:
+		if r.Kubectl != "" {
+			name = r.Kubectl
+		}
+	case toolname.Flux:
+		if r.Flux != "" {
+			name = r.Flux
+		}
+	}
+	return exec.CommandContext(ctx, name, args...)
+}
+
+func (r Runner) Run(ctx context.Context, name string, args ...string) error {
+	c := r.CommandContext(ctx, name, args...)
 	c.Stdin = os.Stdin
 	c.Stdout = logx.TerminalWriter(os.Stdout)
 	c.Stderr = logx.TerminalWriter(os.Stderr)
@@ -27,8 +45,8 @@ func (Runner) Run(ctx context.Context, name string, args ...string) error {
 
 // RunQuietStdout runs a command without forwarding its stdout to the CLI.
 // Stderr remains visible, matching shell commands redirected with >/dev/null.
-func (Runner) RunQuietStdout(ctx context.Context, name string, args ...string) error {
-	c := exec.CommandContext(ctx, name, args...)
+func (r Runner) RunQuietStdout(ctx context.Context, name string, args ...string) error {
+	c := r.CommandContext(ctx, name, args...)
 	c.Stdin = os.Stdin
 	c.Stdout = io.Discard
 	c.Stderr = logx.TerminalWriter(os.Stderr)
@@ -38,8 +56,8 @@ func (Runner) RunQuietStdout(ctx context.Context, name string, args ...string) e
 	return nil
 }
 
-func (Runner) Output(ctx context.Context, name string, args ...string) (string, error) {
-	c := exec.CommandContext(ctx, name, args...)
+func (r Runner) Output(ctx context.Context, name string, args ...string) (string, error) {
+	c := r.CommandContext(ctx, name, args...)
 	var out, stderr bytes.Buffer
 	c.Stdout = &out
 	c.Stderr = &stderr
@@ -50,7 +68,7 @@ func (Runner) Output(ctx context.Context, name string, args ...string) (string, 
 }
 
 func (r Runner) Pipe(ctx context.Context, input []byte, name string, args ...string) error {
-	c := exec.CommandContext(ctx, name, args...)
+	c := r.CommandContext(ctx, name, args...)
 	c.Stdin = bytes.NewReader(input)
 	c.Stdout = logx.TerminalWriter(os.Stdout)
 	c.Stderr = logx.TerminalWriter(os.Stderr)
@@ -63,7 +81,7 @@ func (r Runner) Pipe(ctx context.Context, input []byte, name string, args ...str
 // PipeQuietStdout sends input to a command while suppressing its stdout.
 // Stderr remains visible so failures retain their diagnostics.
 func (r Runner) PipeQuietStdout(ctx context.Context, input []byte, name string, args ...string) error {
-	c := exec.CommandContext(ctx, name, args...)
+	c := r.CommandContext(ctx, name, args...)
 	c.Stdin = bytes.NewReader(input)
 	c.Stdout = io.Discard
 	c.Stderr = logx.TerminalWriter(os.Stderr)

@@ -19,6 +19,9 @@ func (m Manager) Detach(
 	cfg config.Config,
 	namespace, host string,
 ) error {
+	if err := checkRequirements(true); err != nil {
+		return err
+	}
 	if host == "" {
 		host = defaultHost
 	}
