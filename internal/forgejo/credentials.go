@@ -29,16 +29,7 @@ func (c Client) EnsureBootstrapCredentials(ctx context.Context, namespace, boots
 	)
 
 	if err == nil {
-		var secret struct {
-			Metadata struct {
-				OwnerReferences []struct {
-					Kind       resource.Kind
-					Name       string
-					Controller *bool
-				} `json:"ownerReferences"`
-				Annotations map[string]string `json:"annotations"`
-			} `json:"metadata"`
-		}
+		var secret resource.MetadataObject
 
 		json.Unmarshal([]byte(raw), &secret)
 

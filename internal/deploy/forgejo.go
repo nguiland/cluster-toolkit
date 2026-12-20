@@ -194,16 +194,7 @@ func (a App) verifyHandoff(ctx context.Context, namespace string) error {
 		return err
 	}
 
-	var secret struct {
-		Metadata struct {
-			Annotations     map[string]string `json:"annotations"`
-			OwnerReferences []struct {
-				Kind       resource.Kind
-				Name       string
-				Controller *bool
-			} `json:"ownerReferences"`
-		} `json:"metadata"`
-	}
+	var secret resource.MetadataObject
 
 	if err = json.Unmarshal([]byte(raw), &secret); err != nil {
 		return err

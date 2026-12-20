@@ -25,16 +25,7 @@ func (c Client) Cleanup(ctx context.Context, bootstrapNamespace string) {
 		return
 	}
 
-	var secret struct {
-		Metadata struct {
-			OwnerReferences []struct {
-				Kind       resource.Kind
-				Name       string
-				Controller *bool
-			} `json:"ownerReferences"`
-			Annotations map[string]string `json:"annotations"`
-		} `json:"metadata"`
-	}
+	var secret resource.MetadataObject
 
 	if json.Unmarshal([]byte(raw), &secret) != nil {
 		return
