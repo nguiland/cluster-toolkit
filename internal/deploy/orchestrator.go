@@ -37,7 +37,7 @@ func (a App) Deploy(ctx context.Context, environment, namespace string) error {
 	}
 
 	if err := a.waitSharedDependencies(ctx, state.bootstrapNamespace); err != nil {
-		return fmt.Errorf("shared %s dependencies: %w", resource.KindPipelineRun, err)
+		return fmt.Errorf("Unable to prepare shared %s dependencies: %w", resource.KindPipelineRun, err)
 	}
 
 	if err := a.publishRegistryProvisioner(ctx, state); err != nil {

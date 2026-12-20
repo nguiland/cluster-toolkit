@@ -55,7 +55,7 @@ func (a App) pair(ctx context.Context, pair pipelinePair) error {
 
 	for err := range errs {
 		if err != nil {
-			return fmt.Errorf("%s dependencies: %w", resource.KindPipelineRun, err)
+			return fmt.Errorf("Unable to prepare %s repositories: %w", resource.KindPipelineRun, err)
 		}
 	}
 
