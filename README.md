@@ -75,7 +75,15 @@ make dist
 
 The resulting `dist/cluster-toolkit.tar.gz` contains prebuilt executables and the required operational resources. Extract it and run `./run.sh` from its root. In a source checkout without a matching prebuilt executable, `run.sh` builds locally when Go is installed.
 
-GitHub Actions runs `make check` and builds this archive on pushes and pull requests. The archive is available as a workflow artifact, not a published release.
+GitHub Actions runs `make check` and builds this archive on pushes and pull requests. The archive is available as a workflow artifact.
+
+## Releases
+
+Release Please uses conventional commits on the default branch to maintain a release pull request. A user-facing commit such as `feat:` or `fix:` is needed to open one. Merging that pull request creates a GitHub release and tag, updates the CLI version, and builds and uploads the distribution archive to the release. If the release build or upload fails, rerun the failed job in GitHub Actions.
+
+Repository settings must allow GitHub Actions to create pull requests. Release Please uses the built-in `GITHUB_TOKEN`, so its pull requests do not automatically trigger the build workflow; repositories requiring pull request checks need a separate token or GitHub App configured for Release Please.
+
+The macOS executables are not signed or notarized by Apple, so Gatekeeper may warn when they are opened.
 
 ## Configuration
 

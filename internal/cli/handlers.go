@@ -11,8 +11,6 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/system"
 )
 
-const version = "0.1.0"
-
 func showVersion(
 	_ context.Context,
 	_ config.Config,

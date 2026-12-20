@@ -1,0 +1,12 @@
+{
+  "release-type": "go",
+  "initial-version": "0.1.0",
+  "include-component-in-tag": false,
+  "packages": {
+    ".": {
+      "extra-files": [
+        "internal/cli/version.go"
+      ]
+    }
+  }
+}
