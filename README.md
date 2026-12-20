@@ -75,6 +75,8 @@ make dist
 
 The resulting `dist/cluster-toolkit.tar.gz` contains prebuilt executables and the required operational resources. Extract it and run `./run.sh` from its root. In a source checkout without a matching prebuilt executable, `run.sh` builds locally when Go is installed.
 
+GitHub Actions runs `make check` and builds this archive on pushes and pull requests. The archive is available as a workflow artifact, not a published release.
+
 ## Configuration
 
 - `NGUILAND_PORT_FORWARD_HOST` (default `localhost`)
