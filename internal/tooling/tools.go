@@ -104,7 +104,7 @@ func kubernetesVersion(ctx context.Context, kubectl string) (*version.Version, e
 
 // CheckKubeadmVersion prevents resetting a host with an unsupported kubeadm.
 func CheckKubeadmVersion(ctx context.Context) error {
-	out, err := exec.CommandContext(ctx, "kubeadm", "version", "-o", "short").Output()
+	out, err := exec.CommandContext(ctx, toolname.Kubeadm, "version", "-o", "short").Output()
 	if err != nil {
 		return commandError("Could not determine the kubeadm version", err)
 	}

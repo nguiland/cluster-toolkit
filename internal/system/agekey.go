@@ -89,5 +89,5 @@ func installAgeKey(ctx context.Context, runner execx.Runner, key string) error {
 		return err
 	}
 
-	return kubectl.ApplyQuietStdout(ctx, runner, []byte(data), "-f", "-")
+	return kubectl.ApplyQuietStdout(ctx, runner, []byte(data), kubectl.OptionFilename, "-")
 }

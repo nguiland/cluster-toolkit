@@ -8,6 +8,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/logx"
 	"github.com/nguiland/cluster-toolkit/internal/provider"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
+	"github.com/nguiland/cluster-toolkit/internal/toolname"
 	"github.com/nguiland/cluster-toolkit/internal/waiter"
 )
 
@@ -49,7 +50,7 @@ func (d DockerDesktop) Configure(ctx context.Context) error {
 func (d DockerDesktop) configureKubelet(ctx context.Context) error {
 	return d.Runner.Run(
 		ctx,
-		"docker",
+		toolname.Docker,
 		"exec",
 		d.Node,
 		"sh",
@@ -65,7 +66,7 @@ func (d DockerDesktop) configureContainerdRegistryRoute(
 
 	return d.Runner.Run(
 		ctx,
-		"docker",
+		toolname.Docker,
 		"exec",
 		d.Node,
 		"sh",

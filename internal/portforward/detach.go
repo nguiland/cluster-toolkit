@@ -9,9 +9,10 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/nguiland/cluster-toolkit/internal/command"
 	"github.com/nguiland/cluster-toolkit/internal/config"
-	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/logx"
+	"github.com/nguiland/cluster-toolkit/internal/toolname"
 )
 
 func (m Manager) Detach(
@@ -79,9 +80,9 @@ func (m Manager) stopExistingWatchdogs(
 ) {
 	pids, err := m.Runner.Output(
 		ctx,
-		"pgrep",
-		"-f",
-		exe+" port-forward --no-detach "+namespace,
+		toolname.Pgrep,
+		optionFullCommand,
+		exe+" "+command.PortForward+" "+command.OptionNoDetach+" "+namespace,
 	)
 	if err != nil {
 		return
@@ -89,7 +90,7 @@ func (m Manager) stopExistingWatchdogs(
 
 	for pid := range strings.FieldsSeq(pids) {
 		if pid != fmt.Sprint(os.Getpid()) {
-			_ = m.Runner.Run(ctx, "kill", "-9", pid)
+			_ = m.Runner.Run(ctx, toolname.Kill, "-9", pid)
 		}
 	}
 }
@@ -98,7 +99,7 @@ func startWatchdog(
 	exe, namespace, host string,
 	f *os.File,
 ) error {
-	cmd := exec.Command(exe, string(kubectl.CommandPortForward), "--no-detach", namespace)
+	cmd := exec.Command(exe, command.PortForward, command.OptionNoDetach, namespace)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
 	cmd.Env = append(
 		os.Environ(),

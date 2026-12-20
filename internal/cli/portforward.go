@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/nguiland/cluster-toolkit/internal/command"
 	"github.com/nguiland/cluster-toolkit/internal/config"
 	"github.com/nguiland/cluster-toolkit/internal/execx"
 	"github.com/nguiland/cluster-toolkit/internal/portforward"
@@ -53,7 +54,7 @@ func (h portForwardHandler) parseOptions(cfg config.Config, args []string) (port
 		return config, nil
 	}
 
-	if args[0] != "--no-detach" {
+	if args[0] != command.OptionNoDetach {
 		if len(args) != 1 {
 			return portForwardConfig{}, h.usage()
 		}

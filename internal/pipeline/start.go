@@ -56,7 +56,7 @@ func (r Runner) Start(
 	out, err := kubectl.Create(
 		ctx,
 		r.Cmd,
-		"-f",
+		kubectl.OptionFilename,
 		tmpPath,
 		kubectl.OptionOutput,
 		"jsonpath={.metadata.name}",

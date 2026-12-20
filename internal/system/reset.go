@@ -12,6 +12,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/logx"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 	"github.com/nguiland/cluster-toolkit/internal/tooling"
+	"github.com/nguiland/cluster-toolkit/internal/toolname"
 )
 
 const (
@@ -83,7 +84,7 @@ func ResetKubeadm(ctx context.Context, runner execx.Runner) error {
 func resetCluster(ctx context.Context, runner execx.Runner, home string) error {
 	steps := [][]string{
 		{"sudo", "iptables", "-A", "INPUT", "-p", "tcp", "--dport", "22", "-j", "ACCEPT"},
-		{"sudo", "kubeadm", "reset", "-f"},
+		{"sudo", toolname.Kubeadm, "reset", "-f"},
 		{"sudo", "rm", "-rf", "/etc/cni/net.d", "/etc/kubernetes", "/var/lib/etcd", "/var/lib/kubelet", home},
 		{"sudo", "iptables", "-P", "INPUT", "ACCEPT"},
 		{"sudo", "iptables", "-P", "FORWARD", "ACCEPT"},
@@ -91,7 +92,7 @@ func resetCluster(ctx context.Context, runner execx.Runner, home string) error {
 		{"sudo", "iptables", "-t", "nat", "-F"},
 		{"sudo", "iptables", "-F"},
 		{"sudo", "iptables", "-A", "INPUT", "-p", "tcp", "--dport", "22", "-j", "ACCEPT"},
-		{"sudo", "kubeadm", "init", "--pod-network-cidr=" + flannelPodNetworkCIDR},
+		{"sudo", toolname.Kubeadm, "init", "--pod-network-cidr=" + flannelPodNetworkCIDR},
 	}
 
 	for _, step := range steps {
@@ -136,7 +137,7 @@ func configureNode(ctx context.Context, runner execx.Runner) error {
 func installFlannel(ctx context.Context, runner execx.Runner) error {
 	return kubectl.Apply(
 		ctx,
-		runner, "-f",
+		runner, kubectl.OptionFilename,
 		"https://github.com/flannel-io/flannel/releases/latest/download/kube-flannel.yml",
 	)
 }
@@ -167,7 +168,7 @@ func installCSIHostPath(ctx context.Context, runner execx.Runner) error {
 		csiHostPathPlugin,
 		csiHostPathTesting,
 	} {
-		if err := kubectl.Apply(ctx, runner, "-f", base+path); err != nil {
+		if err := kubectl.Apply(ctx, runner, kubectl.OptionFilename, base+path); err != nil {
 			return err
 		}
 	}
@@ -182,7 +183,7 @@ func installCSIHostPath(ctx context.Context, runner execx.Runner) error {
 		}
 	}
 
-	if err := kubectl.Apply(ctx, runner, "-f", base+csiStorageClass); err != nil {
+	if err := kubectl.Apply(ctx, runner, kubectl.OptionFilename, base+csiStorageClass); err != nil {
 		return err
 	}
 

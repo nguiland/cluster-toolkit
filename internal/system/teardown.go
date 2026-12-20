@@ -12,6 +12,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/logx"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
+	"github.com/nguiland/cluster-toolkit/internal/toolname"
 )
 
 const teardownDelay = 2 * time.Second
@@ -60,7 +61,7 @@ func uninstallFlux(ctx context.Context, runner execx.Runner) {
 
 	if err := runner.Run(
 		ctx,
-		"flux", "uninstall",
+		toolname.Flux, "uninstall",
 		kubectl.OptionNamespace, infra.NamespaceFluxSystem,
 		"--silent",
 	); err != nil {

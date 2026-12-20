@@ -9,6 +9,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/provider"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
+	"github.com/nguiland/cluster-toolkit/internal/toolname"
 )
 
 type DockerDesktop struct {
@@ -35,7 +36,7 @@ func (d DockerDesktop) require(ctx context.Context) error {
 
 	if _, err := d.Runner.Output(
 		ctx,
-		"docker",
+		toolname.Docker,
 		"container",
 		"inspect",
 		d.Node,

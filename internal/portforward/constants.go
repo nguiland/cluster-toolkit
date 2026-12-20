@@ -12,6 +12,8 @@ const (
 	defaultHost = "localhost"
 
 	logFileMode = 0600
+
+	optionFullCommand = "-f"
 )
 
 const (

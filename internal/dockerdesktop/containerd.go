@@ -9,6 +9,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/provider"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
+	"github.com/nguiland/cluster-toolkit/internal/toolname"
 )
 
 func (d DockerDesktop) installRegistryTrust(ctx context.Context) error {
@@ -34,7 +35,7 @@ func (d DockerDesktop) installRegistryTrust(ctx context.Context) error {
 	if err := d.Runner.Pipe(
 		ctx,
 		decoded,
-		"docker",
+		toolname.Docker,
 		"exec",
 		"-i",
 		d.Node,
@@ -48,7 +49,7 @@ func (d DockerDesktop) installRegistryTrust(ctx context.Context) error {
 	return d.Runner.Pipe(
 		ctx,
 		[]byte(containerdHostsConfig),
-		"docker",
+		toolname.Docker,
 		"exec",
 		"-i",
 		d.Node,

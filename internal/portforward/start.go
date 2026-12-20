@@ -13,6 +13,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/logx"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
+	"github.com/nguiland/cluster-toolkit/internal/toolname"
 )
 
 func (m Manager) Start(ctx context.Context, cfg config.Config, namespace, host string) error {
@@ -89,14 +90,14 @@ func (m Manager) checkExistingForward(
 
 	pids, err := m.Runner.Output(
 		ctx,
-		"lsof",
+		toolname.Lsof,
 		"-tni",
 		"@"+host+":"+port,
 		"-sTCP:LISTEN",
 	)
 	if err == nil {
 		for pid := range strings.FieldsSeq(pids) {
-			_ = m.Runner.Run(ctx, "kill", "-9", pid)
+			_ = m.Runner.Run(ctx, toolname.Kill, "-9", pid)
 		}
 	}
 

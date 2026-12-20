@@ -118,7 +118,7 @@ func (c Client) EnsureBootstrapCredentials(ctx context.Context, namespace, boots
 		ctx,
 		c.Runner,
 		data,
-		"-f",
+		kubectl.OptionFilename,
 		"-",
 	)
 }

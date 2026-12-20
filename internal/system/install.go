@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nguiland/cluster-toolkit/internal/command"
 	"github.com/nguiland/cluster-toolkit/internal/config"
 	"github.com/nguiland/cluster-toolkit/internal/execx"
 	"github.com/nguiland/cluster-toolkit/internal/infra"
@@ -58,7 +59,7 @@ func Install(ctx context.Context, cfg config.Config, address string) error {
 		lines := strings.Split(service, "\n")
 		for i, line := range lines {
 			if strings.HasPrefix(strings.TrimSpace(line), "ExecStart=") {
-				lines[i] = "ExecStart=" + exe + " port-forward --no-detach " + bootstrap
+				lines[i] = "ExecStart=" + exe + " " + command.PortForward + " " + command.OptionNoDetach + " " + bootstrap
 			}
 		}
 		service = strings.Join(lines, "\n")

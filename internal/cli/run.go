@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 
+	"github.com/nguiland/cluster-toolkit/internal/command"
 	"github.com/nguiland/cluster-toolkit/internal/config"
 	"github.com/nguiland/cluster-toolkit/internal/execx"
 	"github.com/nguiland/cluster-toolkit/internal/tooling"
@@ -12,17 +13,6 @@ import (
 type commandHandler func(context.Context, config.Config, []string, execx.Runner) error
 
 type commandFunc func(context.Context, config.Config, []string) error
-
-const (
-	commandDeploy       = "deploy"
-	commandSetup        = "setup"
-	commandPipeline     = "pipeline"
-	commandPortForward  = "port-forward"
-	commandInstall      = "install"
-	commandTeardown     = "teardown"
-	commandResetKubeadm = "reset-kubeadm"
-	commandVersion      = "version"
-)
 
 func bindRunner(handler commandHandler, runner execx.Runner) commandFunc {
 	return func(ctx context.Context, cfg config.Config, args []string) error {
@@ -47,14 +37,14 @@ func Run(ctx context.Context, cfg config.Config, args []string) error {
 	ctx = waiter.WithMonitor(ctx, monitor)
 
 	handlers := map[string]commandFunc{
-		commandDeploy:       bindRunner(deployEnvironment, runner),
-		commandPipeline:     bindRunner(executePipeline, runner),
-		commandSetup:        bindRunner(setupCluster, runner),
-		commandPortForward:  portForward.run,
-		commandInstall:      bindRunner(installService, runner),
-		commandTeardown:     bindRunner(teardownEnvironment, runner),
-		commandResetKubeadm: bindRunner(resetKubeadm, runner),
-		commandVersion:      bindRunner(showVersion, runner),
+		command.Deploy:       bindRunner(deployEnvironment, runner),
+		command.Pipeline:     bindRunner(executePipeline, runner),
+		command.Setup:        bindRunner(setupCluster, runner),
+		command.PortForward:  portForward.run,
+		command.Install:      bindRunner(installService, runner),
+		command.Teardown:     bindRunner(teardownEnvironment, runner),
+		command.ResetKubeadm: bindRunner(resetKubeadm, runner),
+		command.Version:      bindRunner(showVersion, runner),
 	}
 
 	handler, ok := handlers[args[0]]
@@ -65,11 +55,11 @@ func Run(ctx context.Context, cfg config.Config, args []string) error {
 	return handler(ctx, cfg, args[1:])
 }
 
-func prepareRunner(ctx context.Context, command string) (execx.Runner, error) {
-	switch command {
-	case commandDeploy, commandSetup, commandPipeline, commandPortForward, commandTeardown, commandResetKubeadm:
-		needFlux := command == commandSetup || command == commandTeardown
-		checkCluster := command != commandResetKubeadm
+func prepareRunner(ctx context.Context, commandName string) (execx.Runner, error) {
+	switch commandName {
+	case command.Deploy, command.Setup, command.Pipeline, command.PortForward, command.Teardown, command.ResetKubeadm:
+		needFlux := commandName == command.Setup || commandName == command.Teardown
+		checkCluster := commandName != command.ResetKubeadm
 		tools, err := tooling.Prepare(ctx, needFlux, checkCluster)
 		if err != nil {
 			return execx.Runner{}, err

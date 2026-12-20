@@ -14,6 +14,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/logx"
 	"github.com/nguiland/cluster-toolkit/internal/provider"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
+	"github.com/nguiland/cluster-toolkit/internal/toolname"
 	"github.com/nguiland/cluster-toolkit/internal/waiter"
 )
 
@@ -91,7 +92,7 @@ func (d DockerDesktop) nodeDNSUpstream(ctx context.Context) (string, error) {
 	if err != nil {
 		upstream, err = d.Runner.Output(
 			ctx,
-			"docker",
+			toolname.Docker,
 			"exec",
 			"-i",
 			d.Node,
@@ -187,7 +188,7 @@ func (d DockerDesktop) ensureCoreDNSForward(
 		ctx,
 		d.Runner,
 		[]byte(yaml),
-		"-f",
+		kubectl.OptionFilename,
 		"-",
 	); err != nil {
 		return err
@@ -265,7 +266,7 @@ func (d DockerDesktop) configureNodeDNS(
 ) error {
 	return d.Runner.Run(
 		ctx,
-		"docker",
+		toolname.Docker,
 		"exec",
 		d.Node,
 		"sh",
