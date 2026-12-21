@@ -5,11 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sort"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
+	"github.com/nguiland/cluster-toolkit/internal/logx"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 	"github.com/nguiland/cluster-toolkit/internal/waiter"
 )
@@ -66,9 +68,11 @@ func (c Client) discoverDependencyGraph(
 ) (dependencyDiscoveryResult, error) {
 	var result dependencyDiscoveryResult
 	releaseName := release.String()
+	taskName := "dependencies/" + releaseName
+	var missing string
 	err := waiter.PollCondition(
 		ctx,
-		"dependencies/"+releaseName,
+		taskName,
 		"Discovering dependencies for "+releaseName,
 		"discovering Flux dependencies",
 		timeout,
@@ -77,6 +81,9 @@ func (c Client) discoverDependencyGraph(
 			var complete bool
 			var err error
 			result, complete, err = c.discoverDependencySnapshot(ctx, release, bootstrap)
+			if err == nil {
+				missing = reportMissingDependencies(ctx, taskName, release, result.missing, missing)
+			}
 			return complete, err
 		},
 	)
@@ -84,6 +91,37 @@ func (c Client) discoverDependencyGraph(
 		return dependencyDiscoveryResult{}, dependencyDiscoveryError(release, result.missing, err)
 	}
 	return result, nil
+}
+
+func reportMissingDependencies(
+	ctx context.Context,
+	taskName string,
+	release resource.Reference,
+	refs []resource.Reference,
+	previous string,
+) string {
+	names := make([]string, 0, len(refs))
+	for _, ref := range refs {
+		names = append(names, ref.String())
+	}
+	sort.Strings(names)
+	missing := strings.Join(names, ", ")
+	if missing == previous {
+		return missing
+	}
+
+	detail := "discovering Flux dependencies"
+	target := fmt.Sprintf("%s/%s in namespace %s", release.Type, release.Name, release.Namespace)
+	message := "No currently discovered dependencies are missing for " + target
+	if missing != "" {
+		detail = "waiting for missing dependencies: " + missing
+		message = "Missing dependencies for " + target + ": " + missing
+	}
+	if monitor := waiter.MonitorFromContext(ctx); monitor != nil {
+		monitor.Update(taskName, detail)
+	}
+	logx.Info(message)
+	return missing
 }
 
 func (c Client) discoverDependencySnapshot(

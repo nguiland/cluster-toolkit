@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -13,8 +14,71 @@ import (
 	"time"
 
 	"github.com/nguiland/cluster-toolkit/internal/execx"
+	"github.com/nguiland/cluster-toolkit/internal/logx"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
+	"github.com/nguiland/cluster-toolkit/internal/waiter"
 )
+
+func TestReportMissingDependencies_MissingSetChanges_ReportProgress(t *testing.T) {
+	t.Setenv("TERM", "dumb")
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	stdout := os.Stdout
+	os.Stdout = writer
+	t.Cleanup(func() {
+		os.Stdout = stdout
+		_ = reader.Close()
+		_ = writer.Close()
+	})
+	var logs strings.Builder
+	logx.SetOutputSink(func(data []byte) { _, _ = logs.Write(data) })
+	t.Cleanup(func() { logx.SetOutputSink(nil) })
+
+	monitor := waiter.NewMonitor(true)
+	ctx := waiter.WithMonitor(context.Background(), monitor)
+	monitor.Begin("discovery", "discovering Flux dependencies")
+	a := resource.NewReference("local", "a", resource.TypeSecret)
+	b := resource.NewReference("local", "b", resource.TypeConfigMap)
+	release := resource.NewReference("platform", "forgejo", resource.TypeHelmRelease)
+	var previous string
+	for _, refs := range [][]resource.Reference{
+		nil, {b, a}, {a, b}, {b}, nil, nil,
+	} {
+		previous = reportMissingDependencies(ctx, "discovery", release, refs, previous)
+	}
+
+	if err := writer.Close(); err != nil {
+		t.Fatal(err)
+	}
+	os.Stdout = stdout
+	output, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(logs.String(), "Missing dependencies for helmrelease/forgejo in namespace platform: "); got != 2 {
+		t.Fatalf("got %d missing-list logs, want 2: %s", got, logs.String())
+	}
+	if got := strings.Count(logs.String(), "No currently discovered dependencies are missing for helmrelease/forgejo in namespace platform"); got != 1 {
+		t.Fatalf("got %d recovery logs, want 1: %s", got, logs.String())
+	}
+	for _, detail := range []string{
+		"waiting for missing dependencies: " + b.String() + ", " + a.String(),
+		"waiting for missing dependencies: " + b.String(),
+		"discovering Flux dependencies",
+	} {
+		if !strings.Contains(string(output), detail) {
+			t.Errorf("monitor output missing %q: %s", detail, output)
+		}
+	}
+	if got := strings.Count(string(output), "waiting for missing dependencies:"); got != 2 {
+		t.Errorf("got %d missing-list monitor updates, want 2: %s", got, output)
+	}
+	if got := strings.Count(string(output), "discovering Flux dependencies"); got != 2 {
+		t.Errorf("got %d discovery details, want initial and restored: %s", got, output)
+	}
+}
 
 func TestDiscoverDependencies_ReferencesAreDeclared_BuildOrderedGraph(t *testing.T) {
 	kustomization := resource.NewReference("local", "forgejo-releases", resource.TypeKustomization)
@@ -251,6 +315,9 @@ func TestWaitDependencies_ReleaseInitiallyDoesNotExist_UseBootstrapAndRetry(t *t
 	if runtime.GOOS == "windows" {
 		t.Skip("test kubectl uses a shell script")
 	}
+	var logs strings.Builder
+	logx.SetOutputSink(func(data []byte) { _, _ = logs.Write(data) })
+	t.Cleanup(func() { logx.SetOutputSink(nil) })
 	dir := t.TempDir()
 	t.Setenv("DEPENDENCY_TEST_DIR", dir)
 	script := `#!/bin/sh
@@ -297,6 +364,10 @@ esac
 	bootstrap := resource.NewReference("local", "forgejo-releases", resource.TypeKustomization)
 	if err := client.WaitDependencies(context.Background(), release, bootstrap, "10s"); err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(logs.String(), "Missing dependencies for helmrelease/forgejo in namespace platform: "+release.String()) ||
+		!strings.Contains(logs.String(), "No currently discovered dependencies are missing for helmrelease/forgejo in namespace platform") {
+		t.Errorf("missing discovery progress in logs: %s", logs.String())
 	}
 	if _, err := os.Stat(filepath.Join(dir, "available")); err != nil {
 		t.Fatalf("release was not retried: %v", err)
