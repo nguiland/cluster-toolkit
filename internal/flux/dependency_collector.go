@@ -42,11 +42,8 @@ type dependencyObject struct {
 		} `json:"verify"`
 	} `json:"spec"`
 	Status struct {
-		ObservedGeneration int64 `json:"observedGeneration"`
-		Conditions         []struct {
-			Type   string `json:"type"`
-			Status string `json:"status"`
-		} `json:"conditions"`
+		ObservedGeneration int64                `json:"observedGeneration"`
+		Conditions         []resource.Condition `json:"conditions"`
 	} `json:"status"`
 }
 

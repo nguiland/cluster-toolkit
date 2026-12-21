@@ -50,11 +50,7 @@ func (w ResourceWaiter) Wait(
 
 type resourceStatus struct {
 	Status struct {
-		Conditions []struct {
-			Type   string
-			Status string
-			Reason string
-		} `json:"conditions"`
+		Conditions []resource.Condition `json:"conditions"`
 
 		ContainerStatuses []struct {
 			State struct {
