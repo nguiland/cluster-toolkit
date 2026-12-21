@@ -3,6 +3,7 @@ package resource
 type Type string
 
 const (
+	TypeBucket                     Type = "bucket"
 	TypeConfigMap                  Type = "configmap"
 	TypeDeployment                 Type = "deployment"
 	TypeForgejoRegistryCredentials Type = "forgejoregistrycredentials"
@@ -13,6 +14,7 @@ const (
 	TypeKustomization              Type = "kustomization"
 	TypeNamespace                  Type = "namespace"
 	TypeNode                       Type = "node"
+	TypeOCIRepository              Type = "ocirepository"
 	TypePipelineRun                Type = "pipelinerun"
 	TypePipeline                   Type = "pipeline"
 	TypeSecret                     Type = "secret"

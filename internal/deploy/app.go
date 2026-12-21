@@ -31,10 +31,9 @@ type pipelinePair struct {
 }
 
 type deploymentState struct {
-	namespace           string
-	bootstrapNamespace  string
-	dependents          []string
-	bootstrapDependents []string
+	namespace          string
+	bootstrapNamespace string
+	dependents         flux.DependentSuspension
 }
 
 func New(cfg config.Config, runner execx.Runner) App {

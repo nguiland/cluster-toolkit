@@ -1,0 +1,314 @@
+package flux
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/nguiland/cluster-toolkit/internal/execx"
+	"github.com/nguiland/cluster-toolkit/internal/resource"
+)
+
+func TestDiscoverDependencies_ReferencesAreDeclared_BuildOrderedGraph(t *testing.T) {
+	kustomization := resource.NewReference("local", "forgejo-releases", resource.TypeKustomization)
+	prerequisite := resource.NewReference("local", "keycloak", resource.TypeKustomization)
+	release := resource.NewReference("platform", "forgejo", resource.TypeHelmRelease)
+	dependency := resource.NewReference("platform", "keycloak", resource.TypeHelmRelease)
+	git := resource.NewReference("local", "releases", resource.TypeGitRepository)
+	chart := resource.NewReference("platform", "forgejo", resource.TypeOCIRepository)
+	ssh := resource.NewReference("local", "ssh", resource.TypeSecret)
+	values := resource.NewReference("platform", "forgejo-values", resource.TypeSecret)
+	settings := resource.NewReference("local", "settings", resource.TypeConfigMap)
+
+	objects := map[resource.Reference]string{
+		kustomization: `{"spec":{"sourceRef":{"kind":"GitRepository","name":"releases"},"dependsOn":[{"name":"keycloak"}],"postBuild":{"substituteFrom":[{"kind":"ConfigMap","name":"settings"},{"kind":"Secret","name":"optional","optional":true}]}}}`,
+		prerequisite:  `{"spec":{"sourceRef":{"kind":"GitRepository","name":"releases"}}}`,
+		release:       `{"metadata":{"labels":{"kustomize.toolkit.fluxcd.io/name":"forgejo-releases","kustomize.toolkit.fluxcd.io/namespace":"local"}},"spec":{"dependsOn":[{"name":"keycloak"}],"chartRef":{"kind":"OCIRepository","name":"forgejo"},"valuesFrom":[{"kind":"Secret","name":"forgejo-values"}]}}`,
+		dependency:    `{"spec":{"chartRef":{"kind":"OCIRepository","name":"forgejo"}}}`,
+		git:           `{"spec":{"secretRef":{"name":"ssh"}}}`,
+		chart:         `{"spec":{}}`,
+		ssh:           "",
+		values:        "",
+		settings:      "",
+	}
+	graph, missing, err := discoverDependencies(context.Background(), []resource.Reference{kustomization, release}, fakeDependencyReader(objects))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(missing) != 0 || len(graph) != len(objects) {
+		t.Fatalf("graph has %d nodes and missing %v, want %d nodes and none missing", len(graph), missing, len(objects))
+	}
+	levels, err := graph.levels()
+	if err != nil {
+		t.Fatal(err)
+	}
+	positions := make(map[resource.Reference]int)
+	for i, level := range levels {
+		for _, ref := range level {
+			positions[ref] = i
+		}
+	}
+	for _, pair := range [][2]resource.Reference{
+		{ssh, git},
+		{git, prerequisite},
+		{prerequisite, release},
+		{values, release},
+		{dependency, release},
+		{settings, kustomization},
+	} {
+		if positions[pair[0]] >= positions[pair[1]] {
+			t.Errorf("%s must be before %s; levels: %v", pair[0], pair[1], levels)
+		}
+	}
+}
+
+func TestDiscoverDependencies_CycleAndMissingNodeExist_ReportCycle(t *testing.T) {
+	a := resource.NewReference("local", "a", resource.TypeKustomization)
+	b := resource.NewReference("local", "b", resource.TypeKustomization)
+	objects := map[resource.Reference]string{
+		a: `{"spec":{"sourceRef":{"kind":"GitRepository","name":"missing"},"dependsOn":[{"name":"b"}]}}`,
+		b: `{"spec":{"sourceRef":{"kind":"GitRepository","name":"missing"},"dependsOn":[{"name":"a"}]}}`,
+	}
+	_, _, err := discoverDependencies(context.Background(), []resource.Reference{a}, fakeDependencyReader(objects))
+	if err == nil || !strings.Contains(err.Error(), "Flux dependency cycle") ||
+		!strings.Contains(err.Error(), a.String()) || !strings.Contains(err.Error(), b.String()) {
+		t.Fatalf("error = %v, want cycle identifying both resources", err)
+	}
+}
+
+func TestDiscoverDependencies_DependencyIsMissingOrAPIFails_DistinguishThem(t *testing.T) {
+	root := resource.NewReference("local", "missing", resource.TypeKustomization)
+	_, missing, err := discoverDependencies(context.Background(), []resource.Reference{root}, fakeDependencyReader(nil))
+	if err != nil || len(missing) != 1 || missing[0] != root {
+		t.Fatalf("missing = %v, error = %v", missing, err)
+	}
+
+	accessErr := errors.New("forbidden")
+	_, _, err = discoverDependencies(context.Background(), []resource.Reference{root}, func(context.Context, resource.Reference) ([]byte, bool, error) {
+		return nil, false, accessErr
+	})
+	if !errors.Is(err, accessErr) {
+		t.Fatalf("error = %v, want API error", err)
+	}
+}
+
+func TestDeclaredDependencies_CustomReadinessExpressionIsProvided_ReturnError(t *testing.T) {
+	ref := resource.NewReference("local", "a", resource.TypeKustomization)
+	_, err := declaredDependencies(ref, []byte(`{"spec":{"dependsOn":[{"name":"b","readyExpr":"true"}]}}`))
+	if err == nil || !strings.Contains(err.Error(), "readiness expressions") {
+		t.Fatalf("error = %v, want unsupported readiness error", err)
+	}
+}
+
+func TestDependencyReady_StatusIsStaleOrNotReady_RequireCurrentReadyStatus(t *testing.T) {
+	ref := resource.NewReference("platform", "forgejo", resource.TypeHelmRelease)
+	for _, tt := range []struct {
+		generation, observed int
+		status               string
+		want                 bool
+	}{
+		{2, 1, "True", false},
+		{2, 2, "False", false},
+		{2, 2, "True", true},
+	} {
+		raw := fmt.Sprintf(`{"metadata":{"generation":%d},"status":{"observedGeneration":%d,"conditions":[{"type":"Ready","status":%q}]}}`, tt.generation, tt.observed, tt.status)
+		got, err := dependencyReady(ref, []byte(raw))
+		if err != nil || got != tt.want {
+			t.Errorf("generation %d, observed %d, status %s: got %v, error %v", tt.generation, tt.observed, tt.status, got, err)
+		}
+	}
+}
+
+func TestDependencyReady_RepositoryUsesOCI_UseExistence(t *testing.T) {
+	ref := resource.NewReference("platform", "registry", resource.TypeHelmRepository)
+	got, err := dependencyReady(ref, []byte(`{"spec":{"type":"oci"}}`))
+	if err != nil || !got {
+		t.Fatalf("ready = %v, error = %v; want ready", got, err)
+	}
+	got, err = dependencyReady(ref, []byte(`{"spec":{"type":"default"}}`))
+	if err != nil || got {
+		t.Fatalf("HTTP repository ready = %v, error = %v; want not ready", got, err)
+	}
+}
+
+func TestDependencySnapshot_ResourceIdentityGenerationOrOwnerChanges_DetectChanges(t *testing.T) {
+	ref := resource.NewReference("platform", "forgejo", resource.TypeHelmRelease)
+	original := []byte(`{"metadata":{"uid":"first","generation":1,"labels":{"kustomize.toolkit.fluxcd.io/name":"owner","kustomize.toolkit.fluxcd.io/namespace":"local"}}}`)
+	snapshot, err := readSnapshot(ref, original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		name string
+		raw  string
+		want bool
+	}{
+		{"unchanged", string(original), false},
+		{"recreated", strings.Replace(string(original), `"first"`, `"second"`, 1), true},
+		{"spec changed", strings.Replace(string(original), `"generation":1`, `"generation":2`, 1), true},
+		{"owner changed", strings.Replace(string(original), `"owner"`, `"other"`, 1), true},
+		{"missing metadata", `{}`, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			if err := checkSnapshot(ref, []byte(tt.raw), snapshot); (err != nil) != tt.want {
+				t.Fatalf("error = %v, want error %v", err, tt.want)
+			}
+		})
+	}
+}
+
+func TestWaitDependencyLevels_MultipleLevelsContainIndependentDependencies_LimitParallelismAndRespectOrder(t *testing.T) {
+	var first []resource.Reference
+	for i := 0; i < dependencyWaitConcurrency+1; i++ {
+		first = append(first, resource.NewReference("local", fmt.Sprint(i), resource.TypeSecret))
+	}
+	last := resource.NewReference("local", "dependent", resource.TypeSecret)
+	started := make(chan resource.Reference, len(first)+1)
+	unblock := make(chan struct{})
+	done := make(chan error, 1)
+	go func() {
+		done <- waitDependencyLevels(context.Background(), [][]resource.Reference{first, {last}}, func(_ context.Context, ref resource.Reference) error {
+			started <- ref
+			<-unblock
+			return nil
+		})
+	}()
+	defer close(unblock)
+
+	for range dependencyWaitConcurrency {
+		select {
+		case <-started:
+		case <-time.After(time.Second):
+			t.Fatal("parallel waits did not start")
+		}
+	}
+	select {
+	case ref := <-started:
+		t.Fatalf("wait started beyond concurrency limit: %s", ref)
+	case <-time.After(50 * time.Millisecond):
+	}
+	for range dependencyWaitConcurrency {
+		unblock <- struct{}{}
+	}
+	select {
+	case ref := <-started:
+		if ref != first[len(first)-1] {
+			t.Fatalf("started %s before preceding level completed", ref)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("remaining prerequisite did not start")
+	}
+	unblock <- struct{}{}
+	select {
+	case ref := <-started:
+		if ref != last {
+			t.Fatalf("started %s, want %s", ref, last)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("dependent did not start")
+	}
+	unblock <- struct{}{}
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWaitDependencyLevels_OneWaitFails_CancelPeersAndStopFollowingLevels(t *testing.T) {
+	blocked := resource.NewReference("local", "blocked", resource.TypeSecret)
+	failing := resource.NewReference("local", "failing", resource.TypeSecret)
+	next := resource.NewReference("local", "next", resource.TypeSecret)
+	started := make(chan struct{})
+	failure := errors.New("failure")
+	var nextStarted atomic.Bool
+	err := waitDependencyLevels(context.Background(), [][]resource.Reference{{blocked, failing}, {next}},
+		func(ctx context.Context, ref resource.Reference) error {
+			switch ref {
+			case blocked:
+				close(started)
+				<-ctx.Done()
+				return ctx.Err()
+			case failing:
+				<-started
+				return failure
+			default:
+				nextStarted.Store(true)
+				return nil
+			}
+		})
+	if !errors.Is(err, failure) || nextStarted.Load() {
+		t.Fatalf("error = %v, later level started = %v", err, nextStarted.Load())
+	}
+}
+
+func TestWaitDependencies_ReleaseInitiallyDoesNotExist_UseBootstrapAndRetry(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("test kubectl uses a shell script")
+	}
+	dir := t.TempDir()
+	t.Setenv("DEPENDENCY_TEST_DIR", dir)
+	script := `#!/bin/sh
+case "$2/$3" in
+  helmrelease/forgejo)
+    if [ ! -f "$DEPENDENCY_TEST_DIR/available" ]; then
+      if [ -f "$DEPENDENCY_TEST_DIR/seen" ]; then
+        : > "$DEPENDENCY_TEST_DIR/available"
+      else
+        : > "$DEPENDENCY_TEST_DIR/seen"
+      fi
+      exit 0
+    fi
+    printf '%s\n' '{"metadata":{"uid":"release","generation":1,"labels":{"kustomize.toolkit.fluxcd.io/name":"forgejo-releases","kustomize.toolkit.fluxcd.io/namespace":"local"}},"spec":{"chartRef":{"kind":"OCIRepository","name":"chart"}},"status":{"observedGeneration":1,"conditions":[{"type":"Ready","status":"True"}]}}'
+    ;;
+  kustomization/forgejo-releases)
+    ready=True
+    if [ ! -f "$DEPENDENCY_TEST_DIR/owner-first" ]; then
+      : > "$DEPENDENCY_TEST_DIR/owner-first"
+    elif [ ! -f "$DEPENDENCY_TEST_DIR/owner-second" ]; then
+      : > "$DEPENDENCY_TEST_DIR/owner-second"
+    elif [ ! -f "$DEPENDENCY_TEST_DIR/owner-third" ]; then
+      : > "$DEPENDENCY_TEST_DIR/owner-third"
+    elif [ ! -f "$DEPENDENCY_TEST_DIR/owner-reconciling" ]; then
+      : > "$DEPENDENCY_TEST_DIR/owner-reconciling"
+      ready=False
+    else
+      : > "$DEPENDENCY_TEST_DIR/owner-recovered"
+    fi
+    printf '%s\n' '{"metadata":{"uid":"owner","generation":1},"spec":{"sourceRef":{"kind":"GitRepository","name":"source"}},"status":{"observedGeneration":1,"conditions":[{"type":"Ready","status":"'"$ready"'"}]}}'
+    ;;
+  gitrepository/source|ocirepository/chart)
+    printf '%s\n' '{"metadata":{"uid":"source","generation":1},"status":{"observedGeneration":1,"conditions":[{"type":"Ready","status":"True"}]}}'
+    ;;
+  *) echo "unexpected kubectl request: $*" >&2; exit 1 ;;
+esac
+`
+	path := filepath.Join(dir, "kubectl")
+	if err := os.WriteFile(path, []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
+	client := New(execx.Runner{Kubectl: path})
+	release := resource.NewReference("platform", "forgejo", resource.TypeHelmRelease)
+	bootstrap := resource.NewReference("local", "forgejo-releases", resource.TypeKustomization)
+	if err := client.WaitDependencies(context.Background(), release, bootstrap, "10s"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "available")); err != nil {
+		t.Fatalf("release was not retried: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "owner-recovered")); err != nil {
+		t.Fatalf("reconciling owner was not retried: %v", err)
+	}
+}
+
+func fakeDependencyReader(objects map[resource.Reference]string) dependencyReader {
+	return func(_ context.Context, ref resource.Reference) ([]byte, bool, error) {
+		content, ok := objects[ref]
+		return []byte(content), ok, nil
+	}
+}

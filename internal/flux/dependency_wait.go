@@ -1,0 +1,374 @@
+package flux
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/nguiland/cluster-toolkit/internal/kubectl"
+	"github.com/nguiland/cluster-toolkit/internal/resource"
+	"github.com/nguiland/cluster-toolkit/internal/waiter"
+)
+
+const (
+	labelKustomizationName      = "kustomize.toolkit.fluxcd.io/name"
+	labelKustomizationNamespace = "kustomize.toolkit.fluxcd.io/namespace"
+	dependencyWaitConcurrency   = 4
+)
+
+type dependencySnapshot struct {
+	uid            string
+	generation     int64
+	ownerName      string
+	ownerNamespace string
+	existenceOnly  bool
+}
+
+// WaitDependencies waits for the release, its managing Kustomization, and their dependencies.
+// The bootstrap Kustomization is used until the release exists.
+func (c Client) WaitDependencies(
+	ctx context.Context,
+	release, bootstrap resource.Reference,
+	timeout string,
+) error {
+	duration, err := time.ParseDuration(timeout)
+	if err != nil || duration <= 0 {
+		return fmt.Errorf("Invalid dependency timeout %q", timeout)
+	}
+	ctx, cancel := context.WithTimeout(ctx, duration)
+	defer cancel()
+
+	result, err := c.discoverDependencyGraph(ctx, release, bootstrap, timeout)
+	if err != nil {
+		return err
+	}
+	levels, err := result.graph.levels()
+	if err != nil {
+		return err
+	}
+	return c.waitAndVerifyDependencies(ctx, levels, timeout, result.snapshots)
+}
+
+type dependencyDiscoveryResult struct {
+	graph     dependencyGraph
+	missing   []resource.Reference
+	snapshots map[resource.Reference]dependencySnapshot
+}
+
+func (c Client) discoverDependencyGraph(
+	ctx context.Context,
+	release, bootstrap resource.Reference,
+	timeout string,
+) (dependencyDiscoveryResult, error) {
+	var result dependencyDiscoveryResult
+	releaseName := release.String()
+	err := waiter.PollCondition(
+		ctx,
+		"dependencies/"+releaseName,
+		"Discovering dependencies for "+releaseName,
+		"discovering Flux dependencies",
+		timeout,
+		defaultPollInterval,
+		func(ctx context.Context) (bool, error) {
+			var complete bool
+			var err error
+			result, complete, err = c.discoverDependencySnapshot(ctx, release, bootstrap)
+			return complete, err
+		},
+	)
+	if err != nil {
+		return dependencyDiscoveryResult{}, dependencyDiscoveryError(release, result.missing, err)
+	}
+	return result, nil
+}
+
+func (c Client) discoverDependencySnapshot(
+	ctx context.Context,
+	release, bootstrap resource.Reference,
+) (dependencyDiscoveryResult, bool, error) {
+	var result dependencyDiscoveryResult
+	owner, err := c.releaseOwner(ctx, release, bootstrap)
+	if err != nil {
+		return result, false, err
+	}
+	result.snapshots = make(map[resource.Reference]dependencySnapshot)
+	read := func(ctx context.Context, ref resource.Reference) ([]byte, bool, error) {
+		return c.readDependencyWithSnapshot(ctx, ref, result.snapshots)
+	}
+	result.graph, result.missing, err = discoverDependencies(ctx, []resource.Reference{owner, release}, read)
+	if err != nil || len(result.missing) > 0 {
+		return result, false, err
+	}
+	currentOwner, err := c.releaseOwner(ctx, release, bootstrap)
+	if err != nil {
+		return result, false, err
+	}
+	return result, currentOwner == owner, nil
+}
+
+func (c Client) readDependencyWithSnapshot(
+	ctx context.Context,
+	ref resource.Reference,
+	snapshots map[resource.Reference]dependencySnapshot,
+) ([]byte, bool, error) {
+	raw, found, err := c.readDependency(ctx, ref)
+	if err != nil || !found || ref.Type == resource.TypeSecret || ref.Type == resource.TypeConfigMap {
+		return raw, found, err
+	}
+	snapshot, err := readSnapshot(ref, raw)
+	if err != nil {
+		return nil, false, err
+	}
+	snapshots[ref] = snapshot
+	return raw, true, nil
+}
+
+func dependencyDiscoveryError(release resource.Reference, missing []resource.Reference, err error) error {
+	if len(missing) == 0 {
+		return fmt.Errorf("Unable to discover dependencies for %s: %w", release, err)
+	}
+	var names []string
+	for _, ref := range missing {
+		names = append(names, ref.String())
+	}
+	return fmt.Errorf("Unable to discover dependencies; missing %s: %w", strings.Join(names, ", "), err)
+}
+
+func (c Client) waitAndVerifyDependencies(
+	ctx context.Context,
+	levels [][]resource.Reference,
+	timeout string,
+	snapshots map[resource.Reference]dependencySnapshot,
+) error {
+	if err := waitDependencyLevels(ctx, levels, func(ctx context.Context, ref resource.Reference) error {
+		return c.waitDependency(ctx, ref, timeout, snapshots[ref])
+	}); err != nil {
+		return err
+	}
+	return waitDependencyLevels(ctx, levels, func(ctx context.Context, ref resource.Reference) error {
+		return c.verifyDependency(ctx, ref, timeout, snapshots)
+	})
+}
+
+func (c Client) verifyDependency(
+	ctx context.Context,
+	ref resource.Reference,
+	timeout string,
+	snapshots map[resource.Reference]dependencySnapshot,
+) error {
+	raw, found, err := c.readDependency(ctx, ref)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return fmt.Errorf("Dependency %s disappeared; retry deployment", ref)
+	}
+	snapshot, tracked := snapshots[ref]
+	if !tracked {
+		return nil
+	}
+	if err := checkSnapshot(ref, raw, snapshot); err != nil {
+		return err
+	}
+	ready, err := dependencyReady(ref, raw)
+	if err != nil {
+		return err
+	}
+	if !ready {
+		return c.waitDependency(ctx, ref, timeout, snapshot)
+	}
+	return nil
+}
+
+func (c Client) releaseOwner(
+	ctx context.Context,
+	release, bootstrap resource.Reference,
+) (resource.Reference, error) {
+	raw, found, err := c.readDependency(ctx, release)
+	if err != nil {
+		return resource.Reference{}, fmt.Errorf("Unable to read %s: %w", release, err)
+	}
+	if !found {
+		return bootstrap, nil
+	}
+	owner, found, err := managingKustomization(release, raw)
+	if err != nil {
+		return resource.Reference{}, err
+	}
+	if !found {
+		return resource.Reference{}, fmt.Errorf("Cannot determine the Flux Kustomization managing %s", release)
+	}
+	return owner, nil
+}
+
+func (c Client) readDependency(ctx context.Context, ref resource.Reference) ([]byte, bool, error) {
+	output := kubectl.OutputJSON
+	if ref.Type == resource.TypeSecret || ref.Type == resource.TypeConfigMap {
+		output = "name"
+	}
+	raw, err := kubectl.Get(
+		ctx,
+		c.Runner,
+		ref.Type,
+		ref.Name,
+		kubectl.OptionNamespace, ref.Namespace,
+		kubectl.OptionIgnoreNotFound,
+		kubectl.OptionOutput, output,
+	)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, false, ctx.Err()
+		}
+		return nil, false, err
+	}
+	return []byte(raw), strings.TrimSpace(raw) != "", nil
+}
+
+func (c Client) waitDependency(ctx context.Context, ref resource.Reference, timeout string, snapshot dependencySnapshot) error {
+	description := resource.DescriptionToBeReady
+	if ref.Type == resource.TypeSecret || ref.Type == resource.TypeConfigMap || snapshot.existenceOnly {
+		description = resource.DescriptionToExist
+	}
+	return waiter.PollCondition(
+		ctx,
+		ref.String(),
+		fmt.Sprintf(waiter.FormatWaitMessage, ref.Type, ref.Name, description, ref.Namespace),
+		fmt.Sprintf(waiter.FormatWaitDetail, description, ref.Namespace),
+		timeout,
+		defaultPollInterval,
+		func(ctx context.Context) (bool, error) {
+			raw, found, err := c.readDependency(ctx, ref)
+			if err != nil {
+				return false, fmt.Errorf("Unable to check %s: %w", ref, err)
+			}
+			if !found || ref.Type == resource.TypeSecret || ref.Type == resource.TypeConfigMap {
+				return found, nil
+			}
+			if err := checkSnapshot(ref, raw, snapshot); err != nil {
+				return false, err
+			}
+			return dependencyReady(ref, raw)
+		},
+	)
+}
+
+func readSnapshot(ref resource.Reference, raw []byte) (dependencySnapshot, error) {
+	var object dependencyObject
+	if err := json.Unmarshal(raw, &object); err != nil {
+		return dependencySnapshot{}, fmt.Errorf("Unable to parse %s: %w", ref, err)
+	}
+	if object.Metadata.UID == "" || object.Metadata.Generation == 0 {
+		return dependencySnapshot{}, fmt.Errorf("Missing identity or generation for dependency %s", ref)
+	}
+	snapshot := dependencySnapshot{uid: object.Metadata.UID, generation: object.Metadata.Generation}
+	snapshot.existenceOnly = isOCIHelmRepository(ref, object.Spec.Type)
+	if ref.Type == resource.TypeHelmRelease {
+		snapshot.ownerName = object.Metadata.Labels[labelKustomizationName]
+		snapshot.ownerNamespace = object.Metadata.Labels[labelKustomizationNamespace]
+	}
+	return snapshot, nil
+}
+
+func checkSnapshot(ref resource.Reference, raw []byte, expected dependencySnapshot) error {
+	actual, err := readSnapshot(ref, raw)
+	if err != nil {
+		return err
+	}
+	if actual != expected {
+		return fmt.Errorf("Dependency %s changed during discovery or waiting; retry deployment", ref)
+	}
+	return nil
+}
+
+func dependencyReady(ref resource.Reference, raw []byte) (bool, error) {
+	var object dependencyObject
+	if err := json.Unmarshal(raw, &object); err != nil {
+		return false, fmt.Errorf("Unable to parse status of %s: %w", ref, err)
+	}
+	if isOCIHelmRepository(ref, object.Spec.Type) {
+		return true, nil
+	}
+	if object.Metadata.Generation == 0 ||
+		object.Status.ObservedGeneration != object.Metadata.Generation {
+		return false, nil
+	}
+	for _, condition := range object.Status.Conditions {
+		if condition.Type != "Ready" {
+			continue
+		}
+		return condition.Status == "True", nil
+	}
+	return false, nil
+}
+
+func isOCIHelmRepository(ref resource.Reference, sourceType string) bool {
+	return ref.Type == resource.TypeHelmRepository && sourceType == "oci"
+}
+
+func waitDependencyLevels(
+	ctx context.Context,
+	levels [][]resource.Reference,
+	wait func(context.Context, resource.Reference) error,
+) error {
+	for _, level := range levels {
+		if err := waitDependencyLevel(ctx, level, wait); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func waitDependencyLevel(
+	ctx context.Context,
+	level []resource.Reference,
+	wait func(context.Context, resource.Reference) error,
+) error {
+	for start := 0; start < len(level); start += dependencyWaitConcurrency {
+		end := min(start+dependencyWaitConcurrency, len(level))
+		if err := waitDependencyBatch(ctx, level[start:end], wait); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func waitDependencyBatch(
+	ctx context.Context,
+	refs []resource.Reference,
+	wait func(context.Context, resource.Reference) error,
+) error {
+	groupCtx, cancel := context.WithCancel(ctx)
+	errs := make([]error, len(refs))
+	var workers sync.WaitGroup
+	for i, ref := range refs {
+		workers.Add(1)
+		go func(i int, ref resource.Reference) {
+			defer workers.Done()
+			if err := wait(groupCtx, ref); err != nil {
+				errs[i] = fmt.Errorf("Unable to wait for dependency %s: %w", ref, err)
+				cancel()
+			}
+		}(i, ref)
+	}
+	workers.Wait()
+	cancel()
+	return dependencyWaitError(errs)
+}
+
+func dependencyWaitError(errs []error) error {
+	for _, err := range errs {
+		if err != nil && !errors.Is(err, context.Canceled) {
+			return err
+		}
+	}
+	for _, err := range errs {
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}

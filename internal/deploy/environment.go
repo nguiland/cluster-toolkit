@@ -9,27 +9,17 @@ import (
 )
 
 func (a App) prepareEnvironment(ctx context.Context, environment, namespace string) error {
+	if err := a.configureProvider(ctx, environment); err != nil {
+		return err
+	}
+
 	ref := resource.NewReference(infra.NamespaceFluxSystem, infra.KustomizationNamespace, resource.TypeKustomization)
 	if err := a.Flux.Wait(ctx, ref, deploymentWaitTimeout); err != nil {
 		return err
 	}
 
-	if err := a.configureProvider(ctx, environment); err != nil {
-		return err
-	}
-
 	ref = resource.NewReference(namespace, infra.KustomizationCommon, resource.TypeKustomization)
-	if err := a.Flux.Ensure(ctx, ref, deploymentWaitTimeout, false); err != nil {
-		return err
-	}
-
-	ref = resource.NewReference(namespace, infra.KustomizationPlatformCertificates, resource.TypeKustomization)
-	if err := a.Flux.Ensure(ctx, ref, deploymentWaitTimeout, true); err != nil {
-		return err
-	}
-
-	ref = resource.NewReference(namespace, infra.HelmReleaseIngressIPDiscoverer, resource.TypeHelmRelease)
-	return a.Flux.Ensure(ctx, ref, deploymentWaitTimeout, true)
+	return a.Flux.Ensure(ctx, ref, deploymentWaitTimeout, false)
 }
 
 func (a App) configureProvider(ctx context.Context, environment string) error {

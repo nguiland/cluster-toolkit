@@ -3,52 +3,31 @@ package deploy
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"slices"
 
 	"github.com/nguiland/cluster-toolkit/internal/infra"
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 )
 
-func (a App) suspendForgejoConsumers(ctx context.Context, state *deploymentState) error {
-	var err error
-
-	state.dependents, err = a.Flux.Dependents(
-		ctx,
-		state.namespace,
-		state.bootstrapNamespace,
-		infra.HelmReleaseForgejo,
-	)
-	if err != nil {
-		return err
-	}
-
-	state.bootstrapDependents, err = a.Flux.Dependents(
-		ctx,
-		state.bootstrapNamespace,
-		state.bootstrapNamespace,
-		infra.HelmReleaseForgejo,
-	)
-	if err != nil {
-		return err
-	}
-
-	if err = a.Flux.SetSuspended(ctx, state.namespace, state.dependents, true); err != nil {
-		return err
-	}
-
-	return a.Flux.SetSuspended(ctx, state.bootstrapNamespace, state.bootstrapDependents, true)
-}
-
-func (a App) cleanupDeployment(state deploymentState) {
+func (a App) cleanupDeployment(state *deploymentState) error {
 	background := context.Background()
-	_ = a.Flux.SetSuspended(background, state.namespace, state.dependents, false)
-	_ = a.Flux.SetSuspended(background, state.bootstrapNamespace, state.bootstrapDependents, false)
+	var result error
+	for _, ref := range state.dependents.Plan.Ordered() {
+		result = errors.Join(result, a.Flux.ResumeDependents(background, &state.dependents, []resource.Reference{ref}))
+	}
 	a.Forgejo.Cleanup(background, state.bootstrapNamespace)
+	return result
 }
 
 func (a App) prepareForgejo(ctx context.Context, environment string, state deploymentState) error {
+	release := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejo, resource.TypeHelmRelease)
+	bootstrap := resource.NewReference(state.namespace, infra.KustomizationForgejoReleases, resource.TypeKustomization)
+	if err := a.Flux.WaitDependencies(ctx, release, bootstrap, deploymentWaitTimeout); err != nil {
+		return err
+	}
+
 	ref := resource.NewReference(state.namespace, infra.KustomizationPostgres, resource.TypeKustomization)
 	if err := a.Flux.Ensure(ctx, ref, dependencyWaitTimeout, true); err != nil {
 		return err
@@ -106,7 +85,14 @@ func (a App) prepareForgejo(ctx context.Context, environment string, state deplo
 	return nil
 }
 
-func (a App) publishRegistryProvisioner(ctx context.Context, state deploymentState) error {
+func (a App) publishRegistryProvisioner(ctx context.Context, state *deploymentState) error {
+	provisioner := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejoRegistryProvisioner, resource.TypeHelmRelease)
+	through := state.dependents.Plan.Through(provisioner)
+	for _, ref := range through {
+		if state.dependents.PreviouslySuspended(ref) {
+			return fmt.Errorf("Cannot prepare registry provisioner: %s was already suspended", ref)
+		}
+	}
 	if err := a.pair(ctx, pipelinePair{
 		namespace:                 state.namespace,
 		bootstrapNamespace:        state.bootstrapNamespace,
@@ -119,18 +105,11 @@ func (a App) publishRegistryProvisioner(ctx context.Context, state deploymentSta
 		return err
 	}
 
-	if slices.Contains(state.bootstrapDependents, infra.HelmReleaseForgejoRegistryProvisioner) {
-		if err := a.Flux.SetSuspended(
-			ctx,
-			state.bootstrapNamespace,
-			[]string{infra.HelmReleaseForgejoRegistryProvisioner},
-			false,
-		); err != nil {
-			return err
-		}
+	if err := a.Flux.ResumeDependents(ctx, &state.dependents, through); err != nil {
+		return err
 	}
 
-	ref := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejoRegistryProvisioner, resource.TypeHelmRelease)
+	ref := provisioner
 	if err := a.Flux.Ensure(ctx, ref, deploymentWaitTimeout, false); err != nil {
 		return err
 	}
@@ -143,7 +122,11 @@ func (a App) publishRegistryProvisioner(ctx context.Context, state deploymentSta
 	return a.verifyHandoff(ctx, state.bootstrapNamespace)
 }
 
-func (a App) publishGitEventListener(ctx context.Context, state deploymentState) error {
+func (a App) publishGitEventListener(ctx context.Context, state *deploymentState) error {
+	listener := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseGitEventListener, resource.TypeHelmRelease)
+	if state.dependents.PreviouslySuspended(listener) {
+		return fmt.Errorf("Cannot prepare git event listener: %s was already suspended", listener)
+	}
 	if err := a.pair(ctx, pipelinePair{
 		namespace:                 state.namespace,
 		bootstrapNamespace:        state.bootstrapNamespace,
@@ -172,16 +155,11 @@ func (a App) publishGitEventListener(ctx context.Context, state deploymentState)
 		}
 	}
 
-	if err := a.Flux.SetSuspended(ctx, state.namespace, state.dependents, false); err != nil {
+	if err := a.Flux.ResumeDependents(ctx, &state.dependents, state.dependents.Plan.Ordered()); err != nil {
 		return err
 	}
 
-	if err := a.Flux.SetSuspended(ctx, state.bootstrapNamespace, state.bootstrapDependents, false); err != nil {
-		return err
-	}
-
-	ref := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseGitEventListener, resource.TypeHelmRelease)
-	return a.Flux.Ensure(ctx, ref, deploymentWaitTimeout, true)
+	return a.Flux.Ensure(ctx, listener, deploymentWaitTimeout, true)
 }
 
 func (a App) verifyHandoff(ctx context.Context, namespace string) error {

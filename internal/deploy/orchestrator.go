@@ -2,7 +2,9 @@ package deploy
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/nguiland/cluster-toolkit/internal/infra"
 	"github.com/nguiland/cluster-toolkit/internal/logx"
@@ -10,9 +12,12 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 )
 
-func (a App) Deploy(ctx context.Context, environment, namespace string) error {
-	if environment == "" || namespace == "" {
+func (a App) Deploy(ctx context.Context, environment, namespace string) (result error) {
+	if strings.TrimSpace(environment) == "" || strings.TrimSpace(namespace) == "" {
 		return fmt.Errorf("Both an environment and a namespace are required")
+	}
+	if strings.TrimSpace(a.cfg.BootstrapNamespace) == "" {
+		return fmt.Errorf("A bootstrap namespace is required")
 	}
 
 	state := deploymentState{
@@ -25,10 +30,16 @@ func (a App) Deploy(ctx context.Context, environment, namespace string) error {
 	}
 
 	defer func() {
-		a.cleanupDeployment(state)
+		result = errors.Join(result, a.cleanupDeployment(&state))
+		if result == nil {
+			logx.Info("Deployment completed")
+		}
 	}()
 
-	if err := a.suspendForgejoConsumers(ctx, &state); err != nil {
+	forgejo := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejo, resource.TypeHelmRelease)
+	var err error
+	state.dependents, err = a.Flux.SuspendDependents(ctx, forgejo, state.namespace, state.bootstrapNamespace)
+	if err != nil {
 		return err
 	}
 
@@ -40,11 +51,11 @@ func (a App) Deploy(ctx context.Context, environment, namespace string) error {
 		return fmt.Errorf("Unable to prepare shared %s dependencies: %w", resource.KindPipelineRun, err)
 	}
 
-	if err := a.publishRegistryProvisioner(ctx, state); err != nil {
+	if err := a.publishRegistryProvisioner(ctx, &state); err != nil {
 		return err
 	}
 
-	if err := a.publishGitEventListener(ctx, state); err != nil {
+	if err := a.publishGitEventListener(ctx, &state); err != nil {
 		return err
 	}
 
@@ -64,6 +75,5 @@ func (a App) Deploy(ctx context.Context, environment, namespace string) error {
 		}
 	}
 
-	logx.Info("Deployment completed")
 	return nil
 }
