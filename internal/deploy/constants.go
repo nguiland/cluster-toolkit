@@ -9,6 +9,10 @@ const (
 	gitEventListenerImageManifest           = infra.PipelineGoDocker + "/git-event-listener.yaml"
 	gitEventListenerChartManifest           = infra.PipelineHelmPublish + "/git-event-listener.yaml"
 
+	// Pipeline label prefixes.
+	labelPrefixImage = "image: "
+	labelPrefixChart = "chart: "
+
 	// Repository names.
 	forgejoRegistryProvisionerImageRepository = "apps-forgejo-registry-provisioner"
 	forgejoRegistryProvisionerChartRepository = "charts-forgejo-registry-provisioner"

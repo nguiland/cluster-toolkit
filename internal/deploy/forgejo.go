@@ -93,14 +93,22 @@ func (o Orchestrator) publishRegistryProvisioner(ctx context.Context, state *dep
 			return fmt.Errorf("Cannot prepare registry provisioner: %s was already suspended", ref)
 		}
 	}
-	if err := o.pair(ctx, pipelinePair{
-		namespace:                 state.namespace,
-		bootstrapNamespace:        state.bootstrapNamespace,
-		organization:              platformOrganization,
-		imageRepository:           forgejoRegistryProvisionerImageRepository,
-		chartRepository:           forgejoRegistryProvisionerChartRepository,
-		imageManifestRelativePath: forgejoRegistryProvisionerImageManifest,
-		chartManifestRelativePath: forgejoRegistryProvisionerChartManifest,
+	if err := o.runPipelineBatch(ctx, pipelineBatch{
+		namespace:          state.namespace,
+		bootstrapNamespace: state.bootstrapNamespace,
+		organization:       platformOrganization,
+		entries: []pipelineBatchEntry{
+			{
+				repository: forgejoRegistryProvisionerImageRepository,
+				manifest:   forgejoRegistryProvisionerImageManifest,
+				label:      labelPrefixImage + forgejoRegistryProvisionerImageManifest,
+			},
+			{
+				repository: forgejoRegistryProvisionerChartRepository,
+				manifest:   forgejoRegistryProvisionerChartManifest,
+				label:      labelPrefixChart + forgejoRegistryProvisionerChartManifest,
+			},
+		},
 	}); err != nil {
 		return err
 	}
@@ -127,14 +135,22 @@ func (o Orchestrator) publishGitEventListener(ctx context.Context, state *deploy
 	if state.dependents.PreviouslySuspended(listener) {
 		return fmt.Errorf("Cannot prepare git event listener: %s was already suspended", listener)
 	}
-	if err := o.pair(ctx, pipelinePair{
-		namespace:                 state.namespace,
-		bootstrapNamespace:        state.bootstrapNamespace,
-		organization:              platformOrganization,
-		imageRepository:           gitEventListenerImageRepository,
-		chartRepository:           gitEventListenerChartRepository,
-		imageManifestRelativePath: gitEventListenerImageManifest,
-		chartManifestRelativePath: gitEventListenerChartManifest,
+	if err := o.runPipelineBatch(ctx, pipelineBatch{
+		namespace:          state.namespace,
+		bootstrapNamespace: state.bootstrapNamespace,
+		organization:       platformOrganization,
+		entries: []pipelineBatchEntry{
+			{
+				repository: gitEventListenerImageRepository,
+				manifest:   gitEventListenerImageManifest,
+				label:      labelPrefixImage + gitEventListenerImageManifest,
+			},
+			{
+				repository: gitEventListenerChartRepository,
+				manifest:   gitEventListenerChartManifest,
+				label:      labelPrefixChart + gitEventListenerChartManifest,
+			},
+		},
 	}); err != nil {
 		return err
 	}

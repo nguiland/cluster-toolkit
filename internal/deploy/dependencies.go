@@ -3,6 +3,7 @@ package deploy
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 
 	"github.com/nguiland/cluster-toolkit/internal/infra"
@@ -10,8 +11,8 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 )
 
-// waitSharedDependencies verifies prerequisites shared by both publication pairs.
-// It is deliberately called once per deployment, not once per image/chart task.
+// waitSharedDependencies verifies prerequisites shared by both publication batches.
+// It is deliberately called once per deployment, not once per pipeline.
 func (o Orchestrator) waitSharedDependencies(ctx context.Context, bootstrapNamespace string) error {
 	references := []resource.Reference{
 		resource.NewReference(bootstrapNamespace, infra.SecretForgejoDockerConfig, resource.TypeSecret),
@@ -33,21 +34,25 @@ func (o Orchestrator) ensureRepo(ctx context.Context, bootstrapNamespace, repo s
 	return o.Flux.Ensure(ctx, ref, dependencyWaitTimeout, false)
 }
 
-func (o Orchestrator) pair(ctx context.Context, pair pipelinePair) error {
-	repositories := []string{
-		pair.imageRepository,
-		pair.chartRepository,
+func (o Orchestrator) runPipelineBatch(ctx context.Context, batch pipelineBatch) error {
+	if len(batch.entries) == 0 {
+		return fmt.Errorf("Pipeline batch must contain at least one pipeline")
+	}
+	for i, entry := range batch.entries {
+		if strings.TrimSpace(entry.repository) == "" || strings.TrimSpace(entry.manifest) == "" {
+			return fmt.Errorf("Pipeline batch entry %d requires a repository and manifest path", i+1)
+		}
 	}
 
-	errs := make(chan error, len(repositories))
+	errs := make(chan error, len(batch.entries))
 	var wg sync.WaitGroup
 
-	for _, repo := range repositories {
+	for _, entry := range batch.entries {
 		wg.Add(1)
 		go func(repo string) {
 			defer wg.Done()
-			errs <- o.ensureRepo(ctx, pair.bootstrapNamespace, repo)
-		}(repo)
+			errs <- o.ensureRepo(ctx, batch.bootstrapNamespace, repo)
+		}(entry.repository)
 	}
 
 	wg.Wait()
@@ -59,20 +64,15 @@ func (o Orchestrator) pair(ctx context.Context, pair pipelinePair) error {
 		}
 	}
 
-	return o.Pipelines.RunMany(ctx, []pipeline.Request{
-		{
-			Namespace:            pair.namespace,
-			BootstrapNamespace:   pair.bootstrapNamespace,
-			ManifestRelativePath: pair.imageManifestRelativePath,
-			Organization:         pair.organization,
-			Label:                "image: " + pair.imageManifestRelativePath,
-		},
-		{
-			Namespace:            pair.namespace,
-			BootstrapNamespace:   pair.bootstrapNamespace,
-			ManifestRelativePath: pair.chartManifestRelativePath,
-			Organization:         pair.organization,
-			Label:                "chart: " + pair.chartManifestRelativePath,
-		},
-	})
+	requests := make([]pipeline.Request, 0, len(batch.entries))
+	for _, entry := range batch.entries {
+		requests = append(requests, pipeline.Request{
+			Namespace:            batch.namespace,
+			BootstrapNamespace:   batch.bootstrapNamespace,
+			ManifestRelativePath: entry.manifest,
+			Organization:         batch.organization,
+			Label:                entry.label,
+		})
+	}
+	return o.Pipelines.RunMany(ctx, requests)
 }
