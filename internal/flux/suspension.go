@@ -11,11 +11,8 @@ import (
 )
 
 type resourceSuspension struct {
-	Metadata struct {
-		UID             string `json:"uid"`
-		ResourceVersion string `json:"resourceVersion"`
-	} `json:"metadata"`
-	Spec struct {
+	Metadata resource.Metadata `json:"metadata"`
+	Spec     struct {
 		Suspend bool `json:"suspend"`
 	} `json:"spec"`
 }

@@ -17,14 +17,8 @@ type dependencyReference struct {
 }
 
 type dependencyObject struct {
-	Metadata struct {
-		Generation int64             `json:"generation"`
-		Labels     map[string]string `json:"labels"`
-		Name       string            `json:"name"`
-		Namespace  string            `json:"namespace"`
-		UID        string            `json:"uid"`
-	} `json:"metadata"`
-	Spec struct {
+	Metadata resource.Metadata `json:"metadata"`
+	Spec     struct {
 		Type      string                `json:"type"`
 		DependsOn []dependencyReference `json:"dependsOn"`
 		SourceRef dependencyReference   `json:"sourceRef"`
