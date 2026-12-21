@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1](https://github.com/nguiland/cluster-toolkit/compare/v0.1.0...v0.1.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **cli:** correct setup command usage message ([9e08936](https://github.com/nguiland/cluster-toolkit/commit/9e08936ac03279fee0812097b3aca65759c33dfc))
+* **flux:** clarify missing resource messages during discovery ([ae341ed](https://github.com/nguiland/cluster-toolkit/commit/ae341edba18b21f06ca1b5ed9e1ba4c678d91208))
+
 ## 0.1.0 (2026-12-21)
 
 
