@@ -82,7 +82,7 @@ func (c Client) discoverDependencyGraph(
 			var err error
 			result, complete, err = c.discoverDependencySnapshot(ctx, release, bootstrap)
 			if err == nil {
-				missing = reportMissingDependencies(ctx, taskName, release, result.missing, missing)
+				missing = reportMissingResources(ctx, taskName, release, result.missing, missing)
 			}
 			return complete, err
 		},
@@ -93,7 +93,7 @@ func (c Client) discoverDependencyGraph(
 	return result, nil
 }
 
-func reportMissingDependencies(
+func reportMissingResources(
 	ctx context.Context,
 	taskName string,
 	release resource.Reference,
@@ -112,10 +112,10 @@ func reportMissingDependencies(
 
 	detail := "discovering Flux dependencies"
 	target := fmt.Sprintf("%s/%s in namespace %s", release.Type, release.Name, release.Namespace)
-	message := "No currently discovered dependencies are missing for " + target
+	message := "No currently discovered resources are missing for " + target
 	if missing != "" {
-		detail = "waiting for missing dependencies: " + missing
-		message = "Missing dependencies for " + target + ": " + missing
+		detail = "waiting for missing resources: " + missing
+		message = "Missing resources while discovering dependencies for " + target + ": " + missing
 	}
 	if monitor := waiter.MonitorFromContext(ctx); monitor != nil {
 		monitor.Update(taskName, detail)

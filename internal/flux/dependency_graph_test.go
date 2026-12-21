@@ -19,7 +19,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/waiter"
 )
 
-func TestReportMissingDependencies_MissingSetChanges_ReportProgress(t *testing.T) {
+func TestReportMissingResources_MissingSetChanges_ReportProgress(t *testing.T) {
 	t.Setenv("TERM", "dumb")
 	reader, writer, err := os.Pipe()
 	if err != nil {
@@ -46,7 +46,7 @@ func TestReportMissingDependencies_MissingSetChanges_ReportProgress(t *testing.T
 	for _, refs := range [][]resource.Reference{
 		nil, {b, a}, {a, b}, {b}, nil, nil,
 	} {
-		previous = reportMissingDependencies(ctx, "discovery", release, refs, previous)
+		previous = reportMissingResources(ctx, "discovery", release, refs, previous)
 	}
 
 	if err := writer.Close(); err != nil {
@@ -57,22 +57,22 @@ func TestReportMissingDependencies_MissingSetChanges_ReportProgress(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := strings.Count(logs.String(), "Missing dependencies for helmrelease/forgejo in namespace platform: "); got != 2 {
+	if got := strings.Count(logs.String(), "Missing resources while discovering dependencies for helmrelease/forgejo in namespace platform: "); got != 2 {
 		t.Fatalf("got %d missing-list logs, want 2: %s", got, logs.String())
 	}
-	if got := strings.Count(logs.String(), "No currently discovered dependencies are missing for helmrelease/forgejo in namespace platform"); got != 1 {
+	if got := strings.Count(logs.String(), "No currently discovered resources are missing for helmrelease/forgejo in namespace platform"); got != 1 {
 		t.Fatalf("got %d recovery logs, want 1: %s", got, logs.String())
 	}
 	for _, detail := range []string{
-		"waiting for missing dependencies: " + b.String() + ", " + a.String(),
-		"waiting for missing dependencies: " + b.String(),
+		"waiting for missing resources: " + b.String() + ", " + a.String(),
+		"waiting for missing resources: " + b.String(),
 		"discovering Flux dependencies",
 	} {
 		if !strings.Contains(string(output), detail) {
 			t.Errorf("monitor output missing %q: %s", detail, output)
 		}
 	}
-	if got := strings.Count(string(output), "waiting for missing dependencies:"); got != 2 {
+	if got := strings.Count(string(output), "waiting for missing resources:"); got != 2 {
 		t.Errorf("got %d missing-list monitor updates, want 2: %s", got, output)
 	}
 	if got := strings.Count(string(output), "discovering Flux dependencies"); got != 2 {
@@ -365,8 +365,8 @@ esac
 	if err := client.WaitDependencies(context.Background(), release, bootstrap, "10s"); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(logs.String(), "Missing dependencies for helmrelease/forgejo in namespace platform: "+release.String()) ||
-		!strings.Contains(logs.String(), "No currently discovered dependencies are missing for helmrelease/forgejo in namespace platform") {
+	if !strings.Contains(logs.String(), "Missing resources while discovering dependencies for helmrelease/forgejo in namespace platform: "+release.String()) ||
+		!strings.Contains(logs.String(), "No currently discovered resources are missing for helmrelease/forgejo in namespace platform") {
 		t.Errorf("missing discovery progress in logs: %s", logs.String())
 	}
 	if _, err := os.Stat(filepath.Join(dir, "available")); err != nil {
