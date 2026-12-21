@@ -166,7 +166,7 @@ esac
 	state := deploymentState{namespace: "local", bootstrapNamespace: "platform"}
 	target := resource.NewReference("platform", infra.HelmReleaseForgejo, resource.TypeHelmRelease)
 	var err error
-	state.dependents, err = orchestrator.Flux.SuspendDependents(context.Background(), target, state.namespace, state.bootstrapNamespace)
+	state.dependentSuspension, err = orchestrator.Flux.SuspendDependents(context.Background(), target, state.namespace, state.bootstrapNamespace)
 	if err == nil {
 		t.Fatal("expected suspension failure")
 	}
@@ -227,12 +227,12 @@ esac
 	state := deploymentState{namespace: "local", bootstrapNamespace: "platform"}
 	target := resource.NewReference("platform", "warehouse", resource.TypeHelmRelease)
 	var err error
-	state.dependents, err = orchestrator.Flux.SuspendDependents(context.Background(), target, state.namespace, state.bootstrapNamespace)
+	state.dependentSuspension, err = orchestrator.Flux.SuspendDependents(context.Background(), target, state.namespace, state.bootstrapNamespace)
 	if err != nil {
 		t.Fatal(err)
 	}
 	worker := resource.NewReference("platform", "worker", resource.TypeHelmRelease)
-	ordered := state.dependents.Plan.Ordered()
+	ordered := state.dependentSuspension.Plan.Ordered()
 	if len(ordered) != 1 || ordered[0] != worker {
 		t.Fatalf("dependents = %v, want worker", ordered)
 	}
@@ -284,16 +284,16 @@ esac
 	state := deploymentState{namespace: "local", bootstrapNamespace: "platform"}
 	target := resource.NewReference("platform", "root", resource.TypeKustomization)
 	var err error
-	state.dependents, err = orchestrator.Flux.SuspendDependents(context.Background(), target, state.namespace, state.bootstrapNamespace)
+	state.dependentSuspension, err = orchestrator.Flux.SuspendDependents(context.Background(), target, state.namespace, state.bootstrapNamespace)
 	if err != nil {
 		t.Fatal(err)
 	}
 	c := resource.NewReference("platform", "c", resource.TypeKustomization)
-	if !state.dependents.PreviouslySuspended(c) {
+	if !state.dependentSuspension.PreviouslySuspended(c) {
 		t.Fatal("previously suspended kustomization was not recorded")
 	}
 	a := resource.NewReference("platform", "a", resource.TypeKustomization)
-	if err := orchestrator.Flux.ResumeDependents(context.Background(), &state.dependents, state.dependents.Plan.Through(a)); err != nil {
+	if err := orchestrator.Flux.ResumeDependents(context.Background(), &state.dependentSuspension, state.dependentSuspension.Plan.Through(a)); err != nil {
 		t.Fatal(err)
 	}
 	if err := orchestrator.cleanupDeployment(&state); err != nil {

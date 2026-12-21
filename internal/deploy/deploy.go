@@ -38,7 +38,7 @@ func (o Orchestrator) Deploy(ctx context.Context, environment, namespace string)
 
 	forgejo := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejo, resource.TypeHelmRelease)
 	var err error
-	state.dependents, err = o.Flux.SuspendDependents(ctx, forgejo, state.namespace, state.bootstrapNamespace)
+	state.dependentSuspension, err = o.Flux.SuspendDependents(ctx, forgejo, state.namespace, state.bootstrapNamespace)
 	if err != nil {
 		return err
 	}

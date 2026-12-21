@@ -14,8 +14,8 @@ import (
 func (o Orchestrator) cleanupDeployment(state *deploymentState) error {
 	background := context.Background()
 	var result error
-	for _, ref := range state.dependents.Plan.Ordered() {
-		result = errors.Join(result, o.Flux.ResumeDependents(background, &state.dependents, []resource.Reference{ref}))
+	for _, ref := range state.dependentSuspension.Plan.Ordered() {
+		result = errors.Join(result, o.Flux.ResumeDependents(background, &state.dependentSuspension, []resource.Reference{ref}))
 	}
 	o.Forgejo.Cleanup(background, state.bootstrapNamespace)
 	return result
@@ -87,9 +87,9 @@ func (o Orchestrator) prepareForgejo(ctx context.Context, environment string, st
 
 func (o Orchestrator) publishRegistryProvisioner(ctx context.Context, state *deploymentState) error {
 	provisioner := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejoRegistryProvisioner, resource.TypeHelmRelease)
-	through := state.dependents.Plan.Through(provisioner)
+	through := state.dependentSuspension.Plan.Through(provisioner)
 	for _, ref := range through {
-		if state.dependents.PreviouslySuspended(ref) {
+		if state.dependentSuspension.PreviouslySuspended(ref) {
 			return fmt.Errorf("Cannot prepare registry provisioner: %s was already suspended", ref)
 		}
 	}
@@ -113,7 +113,7 @@ func (o Orchestrator) publishRegistryProvisioner(ctx context.Context, state *dep
 		return err
 	}
 
-	if err := o.Flux.ResumeDependents(ctx, &state.dependents, through); err != nil {
+	if err := o.Flux.ResumeDependents(ctx, &state.dependentSuspension, through); err != nil {
 		return err
 	}
 
@@ -132,7 +132,7 @@ func (o Orchestrator) publishRegistryProvisioner(ctx context.Context, state *dep
 
 func (o Orchestrator) publishGitEventListener(ctx context.Context, state *deploymentState) error {
 	listener := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseGitEventListener, resource.TypeHelmRelease)
-	if state.dependents.PreviouslySuspended(listener) {
+	if state.dependentSuspension.PreviouslySuspended(listener) {
 		return fmt.Errorf("Cannot prepare git event listener: %s was already suspended", listener)
 	}
 	if err := o.runPipelineBatch(ctx, pipelineBatch{
@@ -171,7 +171,7 @@ func (o Orchestrator) publishGitEventListener(ctx context.Context, state *deploy
 		}
 	}
 
-	if err := o.Flux.ResumeDependents(ctx, &state.dependents, state.dependents.Plan.Ordered()); err != nil {
+	if err := o.Flux.ResumeDependents(ctx, &state.dependentSuspension, state.dependentSuspension.Plan.Ordered()); err != nil {
 		return err
 	}
 
