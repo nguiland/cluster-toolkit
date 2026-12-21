@@ -175,7 +175,7 @@ func TestDeclaredDependencies_CustomReadinessExpressionIsProvided_ReturnError(t 
 	}
 }
 
-func TestDeclaredDependencies_FluxResourceReferences_AreCollected(t *testing.T) {
+func TestDeclaredDependencies_ResourceReferencesAreProvided_CollectRequiredReferences(t *testing.T) {
 	tests := []struct {
 		name string
 		kind resource.Type
@@ -255,7 +255,7 @@ func TestDeclaredDependencies_FluxResourceReferences_AreCollected(t *testing.T) 
 	}
 }
 
-func TestDeclaredDependencies_InvalidFluxResource_ReturnsError(t *testing.T) {
+func TestDeclaredDependencies_ResourceIsInvalid_ReturnError(t *testing.T) {
 	for _, raw := range []string{
 		`{"spec":{"chart":{}}}`,
 		`{"spec":{"chartRef":{"kind":"Unsupported","name":"chart"}}}`,

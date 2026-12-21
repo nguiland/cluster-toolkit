@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-func TestRunQuietStdoutDiscardsCommandOutput(t *testing.T) {
+func TestRunQuietStdout_CommandProducesOutput_DiscardStdout(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("test command uses sh")
 	}
@@ -34,7 +34,7 @@ func TestRunQuietStdoutDiscardsCommandOutput(t *testing.T) {
 	}
 }
 
-func TestPipeQuietStdoutDiscardsCommandOutput(t *testing.T) {
+func TestPipeQuietStdout_CommandProducesOutput_DiscardStdout(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("test command uses sh")
 	}
