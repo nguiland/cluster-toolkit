@@ -17,15 +17,15 @@ type resourceSuspension struct {
 	} `json:"spec"`
 }
 
-// DependentSuspension tracks the plan and resources changed by SuspendDependents.
+// DependentSuspension tracks the plan and suspension state observed by SuspendDependents.
 type DependentSuspension struct {
 	Plan                DependentPlan
 	suspended           map[resource.Reference]string
 	previouslySuspended map[resource.Reference]bool
 }
 
-// SuspendDependents returns the partial state even on error so changed resources
-// can be resumed. Dependents are suspended after their own dependents.
+// SuspendDependents suspends dependents after their own dependents. Once a plan
+// is created, it returns partial state on error so changed resources can be resumed.
 func (c Client) SuspendDependents(
 	ctx context.Context,
 	target resource.Reference,
@@ -54,13 +54,14 @@ func (c Client) SuspendDependents(
 	return state, nil
 }
 
-// PreviouslySuspended reports whether the resource was suspended before this operation.
+// PreviouslySuspended reports whether a resource was already suspended when inspected.
 func (s DependentSuspension) PreviouslySuspended(ref resource.Reference) bool {
 	return s.previouslySuspended[ref]
 }
 
-// ResumeDependents resumes requested resources in the supplied order, stopping
-// on error. Successfully resumed resources are removed from the state.
+// ResumeDependents resumes tracked resources in the supplied order, skipping
+// untracked resources and stopping on error. Successfully resumed and reconciled
+// resources are removed from the state.
 func (c Client) ResumeDependents(ctx context.Context, state *DependentSuspension, refs []resource.Reference) error {
 	for _, ref := range refs {
 		uid, ok := state.suspended[ref]
@@ -91,8 +92,8 @@ func (c Client) Suspend(ctx context.Context, ref resource.Reference) (string, er
 	return current.Metadata.UID, nil
 }
 
-// Resume supports HelmReleases and Kustomizations. It only resumes the same
-// resource that was suspended by the caller.
+// Resume supports HelmReleases and Kustomizations. It checks the supplied UID,
+// removes suspension if present, and requests reconciliation.
 func (c Client) Resume(ctx context.Context, ref resource.Reference, uid string) error {
 	current, err := c.readSuspension(ctx, ref)
 	if err != nil {

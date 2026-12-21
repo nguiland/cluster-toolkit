@@ -27,8 +27,9 @@ type dependentList struct {
 	Items []dependentObject `json:"items"`
 }
 
-// Dependents finds transitive, same-kind Flux dependents in the supplied namespaces.
-// The target must be a HelmRelease or Kustomization.
+// Dependents follows dependsOn references to find transitive, same-kind Flux
+// dependents among resources in the supplied namespaces. The target must be a
+// HelmRelease or Kustomization.
 func (c Client) Dependents(ctx context.Context, target resource.Reference, namespaces ...string) (DependentPlan, error) {
 	kind, err := dependentResourceKind(target.Type)
 	if err != nil {
@@ -168,12 +169,15 @@ func dependentSubgraph(graph dependencyGraph, reachable map[resource.Reference]b
 	return subgraph
 }
 
-// Ordered returns consumers after their prerequisites.
+// Ordered returns discovered dependents after their prerequisites within the
+// plan, excluding the original target.
 func (p DependentPlan) Ordered() []resource.Reference {
 	return p.ordered
 }
 
-// Through returns a consumer and its discovered consumer prerequisites, in order.
+// Through returns a dependent and its prerequisites within the plan in order,
+// excluding the original target. It returns nil for references outside the
+// plan or for the original target.
 func (p DependentPlan) Through(target resource.Reference) []resource.Reference {
 	if _, ok := p.graph[target]; !ok {
 		return nil

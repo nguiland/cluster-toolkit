@@ -41,8 +41,11 @@ type dependencyState struct {
 	} `json:"status"`
 }
 
-// WaitDependencies waits for the release, its managing Kustomization, and their dependencies.
-// The bootstrap Kustomization is used until the release exists.
+// WaitDependencies discovers and waits for the target, its managing Kustomization,
+// and their supported dependencies. The managing Kustomization is identified by
+// the target's Flux labels; bootstrap is used during discovery while the target
+// is missing. Secrets, ConfigMaps, and OCI HelmRepositories are checked for
+// existence; other resources must be ready.
 func (c Client) WaitDependencies(
 	ctx context.Context,
 	release, bootstrap resource.Reference,
