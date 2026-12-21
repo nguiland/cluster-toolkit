@@ -2,6 +2,7 @@ package flux
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -264,6 +265,16 @@ func TestDeclaredDependencies_InvalidFluxResource_ReturnsError(t *testing.T) {
 		if _, err := declaredDependencies(ref, []byte(raw)); err == nil {
 			t.Errorf("expected error for %s", raw)
 		}
+	}
+}
+
+func TestDeclaredDependencies_JSONIsInvalid_ReturnDecodeError(t *testing.T) {
+	ref := resource.NewReference("local", "example", resource.TypeHelmRelease)
+	_, err := declaredDependencies(ref, []byte(`{"spec":`))
+	var syntaxErr *json.SyntaxError
+	if err == nil || !strings.HasPrefix(err.Error(), "Unable to decode Flux resource "+ref.String()+": ") ||
+		!errors.As(err, &syntaxErr) {
+		t.Fatalf("error = %v, want resource decode error wrapping JSON syntax error", err)
 	}
 }
 

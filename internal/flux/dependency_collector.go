@@ -46,10 +46,10 @@ type dependencyCollector struct {
 	dependencies []resource.Reference
 }
 
-func collectTypedDependency[T any](ref resource.Reference, raw []byte, collect func(T) error) error {
+func decodeAndCollect[T any](ref resource.Reference, raw []byte, collect func(T) error) error {
 	var object T
 	if err := json.Unmarshal(raw, &object); err != nil {
-		return fmt.Errorf("Unable to parse dependency %s: %w", ref, err)
+		return fmt.Errorf("Unable to decode Flux resource %s: %w", ref, err)
 	}
 	return collect(object)
 }
@@ -57,19 +57,19 @@ func collectTypedDependency[T any](ref resource.Reference, raw []byte, collect f
 func (c *dependencyCollector) collect(raw []byte) error {
 	switch c.ref.Type {
 	case resource.TypeKustomization:
-		return collectTypedDependency(c.ref, raw, c.collectKustomization)
+		return decodeAndCollect(c.ref, raw, c.collectKustomization)
 	case resource.TypeHelmRelease:
-		return collectTypedDependency(c.ref, raw, c.collectHelmRelease)
+		return decodeAndCollect(c.ref, raw, c.collectHelmRelease)
 	case resource.TypeGitRepository:
-		return collectTypedDependency(c.ref, raw, c.collectGitRepository)
+		return decodeAndCollect(c.ref, raw, c.collectGitRepository)
 	case resource.TypeOCIRepository:
-		return collectTypedDependency(c.ref, raw, c.collectOCIRepository)
+		return decodeAndCollect(c.ref, raw, c.collectOCIRepository)
 	case resource.TypeHelmRepository:
-		return collectTypedDependency(c.ref, raw, c.collectHelmRepository)
+		return decodeAndCollect(c.ref, raw, c.collectHelmRepository)
 	case resource.TypeBucket:
-		return collectTypedDependency(c.ref, raw, c.collectBucket)
+		return decodeAndCollect(c.ref, raw, c.collectBucket)
 	case resource.TypeHelmChart:
-		return collectTypedDependency(c.ref, raw, c.collectHelmChart)
+		return decodeAndCollect(c.ref, raw, c.collectHelmChart)
 	default:
 		return fmt.Errorf("Unsupported dependency type %s", c.ref.Type)
 	}
