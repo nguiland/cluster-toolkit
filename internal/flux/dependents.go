@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/fluxcd/pkg/apis/meta"
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 )
@@ -13,6 +14,17 @@ import (
 type DependentPlan struct {
 	graph   dependencyGraph
 	ordered []resource.Reference
+}
+
+type dependentObject struct {
+	Metadata resource.Metadata `json:"metadata"`
+	Spec     struct {
+		DependsOn []meta.DependencyReference `json:"dependsOn"`
+	} `json:"spec"`
+}
+
+type dependentList struct {
+	Items []dependentObject `json:"items"`
 }
 
 // Dependents finds transitive, same-kind Flux dependents in the supplied namespaces.
@@ -80,9 +92,7 @@ func (c Client) addDependencies(
 	if err != nil {
 		return fmt.Errorf("Unable to list %ss in %s: %w", kind, namespace, err)
 	}
-	var list struct {
-		Items []dependencyObject `json:"items"`
-	}
+	var list dependentList
 	if err := json.Unmarshal([]byte(raw), &list); err != nil {
 		return fmt.Errorf("Unable to parse %ss in %s: %w", kind, namespace, err)
 	}

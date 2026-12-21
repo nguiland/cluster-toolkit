@@ -5,49 +5,14 @@ import (
 	"fmt"
 	"slices"
 
+	helmv2 "github.com/fluxcd/helm-controller/api/v2"
+	kustomizev1 "github.com/fluxcd/kustomize-controller/api/v1"
+	"github.com/fluxcd/pkg/apis/meta"
+	sourcev1 "github.com/fluxcd/source-controller/api/v1"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 )
 
-type dependencyReference struct {
-	Kind      resource.Kind `json:"kind"`
-	Name      string        `json:"name"`
-	Namespace string        `json:"namespace"`
-	Optional  bool          `json:"optional"`
-	ReadyExpr string        `json:"readyExpr"`
-}
-
-type dependencyObject struct {
-	Metadata resource.Metadata `json:"metadata"`
-	Spec     struct {
-		Type      string                `json:"type"`
-		DependsOn []dependencyReference `json:"dependsOn"`
-		SourceRef dependencyReference   `json:"sourceRef"`
-		ChartRef  dependencyReference   `json:"chartRef"`
-		Chart     struct {
-			Spec struct {
-				SourceRef dependencyReference `json:"sourceRef"`
-			} `json:"spec"`
-		} `json:"chart"`
-		ValuesFrom []dependencyReference `json:"valuesFrom"`
-		PostBuild  struct {
-			SubstituteFrom []dependencyReference `json:"substituteFrom"`
-		} `json:"postBuild"`
-		Decryption struct {
-			SecretRef dependencyReference `json:"secretRef"`
-		} `json:"decryption"`
-		SecretRef     dependencyReference `json:"secretRef"`
-		CertSecretRef dependencyReference `json:"certSecretRef"`
-		Verify        struct {
-			SecretRef dependencyReference `json:"secretRef"`
-		} `json:"verify"`
-	} `json:"spec"`
-	Status struct {
-		ObservedGeneration int64                `json:"observedGeneration"`
-		Conditions         []resource.Condition `json:"conditions"`
-	} `json:"status"`
-}
-
-func dependsOnReferences(ref resource.Reference, items []dependencyReference) ([]resource.Reference, error) {
+func dependsOnReferences(ref resource.Reference, items []meta.DependencyReference) ([]resource.Reference, error) {
 	var dependencies []resource.Reference
 	for _, item := range items {
 		if item.Name == "" {
@@ -69,13 +34,8 @@ func declaredDependencies(ref resource.Reference, raw []byte) ([]resource.Refere
 	if ref.Type == resource.TypeSecret || ref.Type == resource.TypeConfigMap {
 		return nil, nil
 	}
-	var object dependencyObject
-	if err := json.Unmarshal(raw, &object); err != nil {
-		return nil, fmt.Errorf("Unable to parse dependency %s: %w", ref, err)
-	}
-
 	collector := dependencyCollector{ref: ref}
-	if err := collector.collect(object); err != nil {
+	if err := collector.collect(raw); err != nil {
 		return nil, err
 	}
 	return collector.dependencies, nil
@@ -86,60 +46,112 @@ type dependencyCollector struct {
 	dependencies []resource.Reference
 }
 
-func (c *dependencyCollector) collect(object dependencyObject) error {
+func collectTypedDependency[T any](ref resource.Reference, raw []byte, collect func(T) error) error {
+	var object T
+	if err := json.Unmarshal(raw, &object); err != nil {
+		return fmt.Errorf("Unable to parse dependency %s: %w", ref, err)
+	}
+	return collect(object)
+}
+
+func (c *dependencyCollector) collect(raw []byte) error {
 	switch c.ref.Type {
 	case resource.TypeKustomization:
-		return c.collectKustomization(object)
+		return collectTypedDependency(c.ref, raw, c.collectKustomization)
 	case resource.TypeHelmRelease:
-		return c.collectHelmRelease(object)
-	case resource.TypeGitRepository, resource.TypeOCIRepository, resource.TypeHelmRepository, resource.TypeBucket:
-		return c.collectSourceSecrets(object)
+		return collectTypedDependency(c.ref, raw, c.collectHelmRelease)
+	case resource.TypeGitRepository:
+		return collectTypedDependency(c.ref, raw, c.collectGitRepository)
+	case resource.TypeOCIRepository:
+		return collectTypedDependency(c.ref, raw, c.collectOCIRepository)
+	case resource.TypeHelmRepository:
+		return collectTypedDependency(c.ref, raw, c.collectHelmRepository)
+	case resource.TypeBucket:
+		return collectTypedDependency(c.ref, raw, c.collectBucket)
 	case resource.TypeHelmChart:
-		return c.addKind(object.Spec.SourceRef)
+		return collectTypedDependency(c.ref, raw, c.collectHelmChart)
 	default:
 		return fmt.Errorf("Unsupported dependency type %s", c.ref.Type)
 	}
 }
 
-func (c *dependencyCollector) collectKustomization(object dependencyObject) error {
+func (c *dependencyCollector) collectGitRepository(object sourcev1.GitRepository) error {
+	var verify *meta.LocalObjectReference
+	if object.Spec.Verification != nil {
+		verify = &object.Spec.Verification.SecretRef
+	}
+	return c.addSecrets(object.Spec.SecretRef, verify)
+}
+
+func (c *dependencyCollector) collectOCIRepository(object sourcev1.OCIRepository) error {
+	var verify *meta.LocalObjectReference
+	if object.Spec.Verify != nil {
+		verify = object.Spec.Verify.SecretRef
+	}
+	return c.addSecrets(object.Spec.SecretRef, object.Spec.CertSecretRef, verify)
+}
+
+func (c *dependencyCollector) collectHelmRepository(object sourcev1.HelmRepository) error {
+	return c.addSecrets(object.Spec.SecretRef, object.Spec.CertSecretRef)
+}
+
+func (c *dependencyCollector) collectBucket(object sourcev1.Bucket) error {
+	return c.addSecrets(object.Spec.SecretRef, object.Spec.CertSecretRef)
+}
+
+func (c *dependencyCollector) collectHelmChart(object sourcev1.HelmChart) error {
+	source := object.Spec.SourceRef
+	return c.addKind(source.Kind, source.Name, "")
+}
+
+func (c *dependencyCollector) collectKustomization(object kustomizev1.Kustomization) error {
 	if err := c.addDependsOn(object.Spec.DependsOn); err != nil {
 		return err
 	}
-	if err := c.addKind(object.Spec.SourceRef); err != nil {
+	source := object.Spec.SourceRef
+	if err := c.addKind(source.Kind, source.Name, source.Namespace); err != nil {
 		return err
 	}
-	if err := c.addRequiredReferences(object.Spec.PostBuild.SubstituteFrom); err != nil {
-		return err
+	if object.Spec.PostBuild != nil {
+		for _, item := range object.Spec.PostBuild.SubstituteFrom {
+			if !item.Optional {
+				if err := c.addKind(item.Kind, item.Name, ""); err != nil {
+					return err
+				}
+			}
+		}
 	}
-	return c.addSecret(object.Spec.Decryption.SecretRef)
+	if object.Spec.Decryption != nil {
+		return c.addSecrets(object.Spec.Decryption.SecretRef)
+	}
+	return nil
 }
 
-func (c *dependencyCollector) collectHelmRelease(object dependencyObject) error {
+func (c *dependencyCollector) collectHelmRelease(object helmv2.HelmRelease) error {
 	if err := c.addDependsOn(object.Spec.DependsOn); err != nil {
 		return err
 	}
-	source := object.Spec.ChartRef
-	if source.Name == "" {
-		source = object.Spec.Chart.Spec.SourceRef
+	var kind, name, namespace string
+	if object.Spec.ChartRef != nil && object.Spec.ChartRef.Name != "" {
+		kind, name, namespace = object.Spec.ChartRef.Kind, object.Spec.ChartRef.Name, object.Spec.ChartRef.Namespace
+	} else if object.Spec.Chart != nil && object.Spec.Chart.Spec.SourceRef != nil {
+		source := object.Spec.Chart.Spec.SourceRef
+		kind, name, namespace = source.Kind, source.Name, source.Namespace
 	}
-	if err := c.addKind(source); err != nil {
+	if err := c.addKind(kind, name, namespace); err != nil {
 		return err
 	}
-	return c.addRequiredReferences(object.Spec.ValuesFrom)
-}
-
-func (c *dependencyCollector) collectSourceSecrets(object dependencyObject) error {
-	for _, secret := range []dependencyReference{
-		object.Spec.SecretRef, object.Spec.CertSecretRef, object.Spec.Verify.SecretRef,
-	} {
-		if err := c.addSecret(secret); err != nil {
-			return err
+	for _, item := range object.Spec.ValuesFrom {
+		if !item.Optional {
+			if err := c.addKind(item.Kind, item.Name, ""); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 
-func (c *dependencyCollector) addDependsOn(items []dependencyReference) error {
+func (c *dependencyCollector) addDependsOn(items []meta.DependencyReference) error {
 	for _, item := range items {
 		if item.ReadyExpr != "" {
 			return fmt.Errorf("Custom dependency readiness expressions are unsupported for %s", c.ref)
@@ -153,57 +165,48 @@ func (c *dependencyCollector) addDependsOn(items []dependencyReference) error {
 	return nil
 }
 
-func (c *dependencyCollector) addRequiredReferences(items []dependencyReference) error {
+func (c *dependencyCollector) addSecrets(items ...*meta.LocalObjectReference) error {
 	for _, item := range items {
-		if item.Optional {
-			continue
-		}
-		if err := c.addKind(item); err != nil {
-			return err
+		if item != nil && item.Name != "" {
+			if err := c.add(resource.TypeSecret, item.Name, ""); err != nil {
+				return err
+			}
 		}
 	}
 	return nil
 }
 
-func (c *dependencyCollector) addSecret(item dependencyReference) error {
-	if item.Name == "" {
-		return nil
-	}
-	return c.add(resource.TypeSecret, item)
-}
-
-func (c *dependencyCollector) addKind(item dependencyReference) error {
-	var kind resource.Type
-	switch item.Kind {
+func (c *dependencyCollector) addKind(kind, name, namespace string) error {
+	var resourceType resource.Type
+	switch resource.Kind(kind) {
 	case resource.KindGitRepository:
-		kind = resource.TypeGitRepository
+		resourceType = resource.TypeGitRepository
 	case resource.KindOCIRepository:
-		kind = resource.TypeOCIRepository
+		resourceType = resource.TypeOCIRepository
 	case resource.KindHelmRepository:
-		kind = resource.TypeHelmRepository
+		resourceType = resource.TypeHelmRepository
 	case resource.KindHelmChart:
-		kind = resource.TypeHelmChart
+		resourceType = resource.TypeHelmChart
 	case resource.KindBucket:
-		kind = resource.TypeBucket
+		resourceType = resource.TypeBucket
 	case resource.KindSecret:
-		kind = resource.TypeSecret
+		resourceType = resource.TypeSecret
 	case resource.KindConfigMap:
-		kind = resource.TypeConfigMap
+		resourceType = resource.TypeConfigMap
 	default:
-		return fmt.Errorf("Unsupported dependency kind %q referenced by %s", item.Kind, c.ref)
+		return fmt.Errorf("Unsupported dependency kind %q referenced by %s", kind, c.ref)
 	}
-	return c.add(kind, item)
+	return c.add(resourceType, name, namespace)
 }
 
-func (c *dependencyCollector) add(kind resource.Type, item dependencyReference) error {
-	if item.Name == "" {
+func (c *dependencyCollector) add(kind resource.Type, name, namespace string) error {
+	if name == "" {
 		return fmt.Errorf("Dependency of %s has no name", c.ref)
 	}
-	namespace := item.Namespace
 	if namespace == "" {
 		namespace = c.ref.Namespace
 	}
-	dependency := resource.NewReference(namespace, item.Name, kind)
+	dependency := resource.NewReference(namespace, name, kind)
 	if !slices.Contains(c.dependencies, dependency) {
 		c.dependencies = append(c.dependencies, dependency)
 	}

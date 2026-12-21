@@ -30,6 +30,17 @@ type dependencySnapshot struct {
 	existenceOnly  bool
 }
 
+type dependencyState struct {
+	Metadata resource.Metadata `json:"metadata"`
+	Spec     struct {
+		Type string `json:"type"`
+	} `json:"spec"`
+	Status struct {
+		ObservedGeneration int64                `json:"observedGeneration"`
+		Conditions         []resource.Condition `json:"conditions"`
+	} `json:"status"`
+}
+
 // WaitDependencies waits for the release, its managing Kustomization, and their dependencies.
 // The bootstrap Kustomization is used until the release exists.
 func (c Client) WaitDependencies(
@@ -295,7 +306,7 @@ func (c Client) waitDependency(ctx context.Context, ref resource.Reference, time
 }
 
 func readSnapshot(ref resource.Reference, raw []byte) (dependencySnapshot, error) {
-	var object dependencyObject
+	var object dependencyState
 	if err := json.Unmarshal(raw, &object); err != nil {
 		return dependencySnapshot{}, fmt.Errorf("Unable to parse %s: %w", ref, err)
 	}
@@ -323,7 +334,7 @@ func checkSnapshot(ref resource.Reference, raw []byte, expected dependencySnapsh
 }
 
 func dependencyReady(ref resource.Reference, raw []byte) (bool, error) {
-	var object dependencyObject
+	var object dependencyState
 	if err := json.Unmarshal(raw, &object); err != nil {
 		return false, fmt.Errorf("Unable to parse status of %s: %w", ref, err)
 	}

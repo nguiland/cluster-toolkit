@@ -96,7 +96,7 @@ func (d *dependencyDiscovery) addOwnerPrerequisites(
 }
 
 func managingKustomization(ref resource.Reference, raw []byte) (resource.Reference, bool, error) {
-	var object dependencyObject
+	var object resource.MetadataObject
 	if err := json.Unmarshal(raw, &object); err != nil {
 		return resource.Reference{}, false, fmt.Errorf("Unable to parse %s: %w", ref, err)
 	}

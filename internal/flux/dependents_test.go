@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/fluxcd/pkg/apis/meta"
 	"github.com/nguiland/cluster-toolkit/internal/execx"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 )
@@ -56,7 +57,7 @@ func TestDependentPlan_ReachableCycleExists_ReturnError(t *testing.T) {
 
 func TestDependsOnReferences_NamespacesAreImplicitOrExplicit_ResolveAndDeduplicateReferences(t *testing.T) {
 	ref := resource.NewReference("local", "consumer", resource.TypeHelmRelease)
-	got, err := dependsOnReferences(ref, []dependencyReference{
+	got, err := dependsOnReferences(ref, []meta.DependencyReference{
 		{Name: "local"},
 		{Name: "remote", Namespace: "platform", ReadyExpr: "true"},
 		{Name: "local"},

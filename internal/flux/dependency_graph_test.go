@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -164,10 +165,105 @@ func TestDiscoverDependencies_DependencyIsMissingOrAPIFails_DistinguishThem(t *t
 }
 
 func TestDeclaredDependencies_CustomReadinessExpressionIsProvided_ReturnError(t *testing.T) {
-	ref := resource.NewReference("local", "a", resource.TypeKustomization)
-	_, err := declaredDependencies(ref, []byte(`{"spec":{"dependsOn":[{"name":"b","readyExpr":"true"}]}}`))
-	if err == nil || !strings.Contains(err.Error(), "readiness expressions") {
-		t.Fatalf("error = %v, want unsupported readiness error", err)
+	for _, kind := range []resource.Type{resource.TypeKustomization, resource.TypeHelmRelease} {
+		ref := resource.NewReference("local", "a", kind)
+		_, err := declaredDependencies(ref, []byte(`{"spec":{"dependsOn":[{"name":"b","readyExpr":"true"}]}}`))
+		if err == nil || !strings.Contains(err.Error(), "readiness expressions") {
+			t.Errorf("%s: error = %v, want unsupported readiness error", kind, err)
+		}
+	}
+}
+
+func TestDeclaredDependencies_FluxResourceReferences_AreCollected(t *testing.T) {
+	tests := []struct {
+		name string
+		kind resource.Type
+		raw  string
+		want []resource.Reference
+	}{
+		{
+			"kustomization", resource.TypeKustomization,
+			`{"spec":{"sourceRef":{"kind":"GitRepository","name":"source","namespace":"shared"},"decryption":{"secretRef":{"name":"sops"}},"postBuild":{"substituteFrom":[{"kind":"ConfigMap","name":"config"},{"kind":"Secret","name":"ignored","optional":true}]}}}`,
+			[]resource.Reference{
+				resource.NewReference("shared", "source", resource.TypeGitRepository),
+				resource.NewReference("local", "config", resource.TypeConfigMap),
+				resource.NewReference("local", "sops", resource.TypeSecret),
+			},
+		},
+		{
+			"helm chart template", resource.TypeHelmRelease,
+			`{"spec":{"chart":{"spec":{"sourceRef":{"kind":"HelmRepository","name":"charts","namespace":"shared"}}},"valuesFrom":[{"kind":"Secret","name":"values"},{"kind":"ConfigMap","name":"ignored","optional":true}]}}`,
+			[]resource.Reference{
+				resource.NewReference("shared", "charts", resource.TypeHelmRepository),
+				resource.NewReference("local", "values", resource.TypeSecret),
+			},
+		},
+		{
+			"helm chart reference", resource.TypeHelmRelease,
+			`{"spec":{"chartRef":{"kind":"OCIRepository","name":"chart","namespace":"shared"}}}`,
+			[]resource.Reference{resource.NewReference("shared", "chart", resource.TypeOCIRepository)},
+		},
+		{
+			"git repository", resource.TypeGitRepository,
+			`{"spec":{"secretRef":{"name":"auth"},"verify":{"secretRef":{"name":"verify"}}}}`,
+			[]resource.Reference{
+				resource.NewReference("local", "auth", resource.TypeSecret),
+				resource.NewReference("local", "verify", resource.TypeSecret),
+			},
+		},
+		{
+			"oci repository", resource.TypeOCIRepository,
+			`{"spec":{"secretRef":{"name":"auth"},"certSecretRef":{"name":"cert"},"verify":{"secretRef":{"name":"verify"}}}}`,
+			[]resource.Reference{
+				resource.NewReference("local", "auth", resource.TypeSecret),
+				resource.NewReference("local", "cert", resource.TypeSecret),
+				resource.NewReference("local", "verify", resource.TypeSecret),
+			},
+		},
+		{
+			"helm repository", resource.TypeHelmRepository,
+			`{"spec":{"secretRef":{"name":"auth"},"certSecretRef":{"name":"cert"}}}`,
+			[]resource.Reference{
+				resource.NewReference("local", "auth", resource.TypeSecret),
+				resource.NewReference("local", "cert", resource.TypeSecret),
+			},
+		},
+		{
+			"bucket", resource.TypeBucket,
+			`{"spec":{"secretRef":{"name":"auth"},"certSecretRef":{"name":"cert"}}}`,
+			[]resource.Reference{
+				resource.NewReference("local", "auth", resource.TypeSecret),
+				resource.NewReference("local", "cert", resource.TypeSecret),
+			},
+		},
+		{
+			"helm chart", resource.TypeHelmChart,
+			`{"spec":{"sourceRef":{"kind":"HelmRepository","name":"charts"}}}`,
+			[]resource.Reference{resource.NewReference("local", "charts", resource.TypeHelmRepository)},
+		},
+		{"optional fields absent", resource.TypeOCIRepository, `{"spec":{}}`, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ref := resource.NewReference("local", "example", tt.kind)
+			got, err := declaredDependencies(ref, []byte(tt.raw))
+			if err != nil || !slices.Equal(got, tt.want) {
+				t.Fatalf("dependencies = %v, error = %v; want %v", got, err, tt.want)
+			}
+		})
+	}
+}
+
+func TestDeclaredDependencies_InvalidFluxResource_ReturnsError(t *testing.T) {
+	for _, raw := range []string{
+		`{"spec":{"chart":{}}}`,
+		`{"spec":{"chartRef":{"kind":"Unsupported","name":"chart"}}}`,
+		`{"spec":`,
+	} {
+		ref := resource.NewReference("local", "example", resource.TypeHelmRelease)
+		if _, err := declaredDependencies(ref, []byte(raw)); err == nil {
+			t.Errorf("expected error for %s", raw)
+		}
 	}
 }
 

@@ -81,7 +81,7 @@ Docker must be installed and configured for Docker Desktop local-cluster operati
 
 ## Build from source
 
-Building requires Go 1.26 or newer. To build a distribution for Linux and macOS on amd64 and arm64:
+Building requires Go 1.27 or newer. To build a distribution for Linux and macOS on amd64 and arm64:
 
 ```sh
 make dist
