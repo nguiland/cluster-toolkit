@@ -20,13 +20,13 @@ func (a App) Deploy(ctx context.Context, environment, namespace string) (result 
 		return fmt.Errorf("A bootstrap namespace is required")
 	}
 
+	if err := a.prepareEnvironment(ctx, environment, namespace); err != nil {
+		return err
+	}
+
 	state := deploymentState{
 		namespace:          namespace,
 		bootstrapNamespace: a.cfg.BootstrapNamespace,
-	}
-
-	if err := a.prepareEnvironment(ctx, environment, namespace); err != nil {
-		return err
 	}
 
 	defer func() {
