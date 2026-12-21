@@ -59,7 +59,7 @@ func setupCluster(
 	runner execx.Runner,
 ) error {
 	if len(args) != 2 {
-		return fmt.Errorf("Usage: nguiland run <cluster> <branch>")
+		return fmt.Errorf("Usage: nguiland setup <cluster> <branch>")
 	}
 
 	if err := system.Run(ctx, cfg, runner, args[0], args[1]); err != nil {
