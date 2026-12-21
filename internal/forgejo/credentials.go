@@ -77,8 +77,8 @@ func (c Client) EnsureBootstrapCredentials(ctx context.Context, namespace, boots
 
 	json.Unmarshal([]byte(creds), &secret)
 
-	username := decode(secret.Data[forgejoAdminUsernameKey])
-	password := decode(secret.Data[forgejoAdminPasswordKey])
+	username := decode(secret.Data[keyForgejoAdminUsername])
+	password := decode(secret.Data[keyForgejoAdminPassword])
 
 	if username == "" || password == "" {
 		return fmt.Errorf("Forgejo administrator credentials are missing")
@@ -106,9 +106,9 @@ func (c Client) EnsureBootstrapCredentials(ctx context.Context, namespace, boots
 				infra.AnnotationBootstrapNamespace: bootstrapNamespace,
 			},
 		},
-		"type": dockerConfigSecretType,
+		"type": typeDockerConfigSecret,
 		"data": map[string]string{
-			dockerConfigJSONKey: base64.StdEncoding.EncodeToString(encoded),
+			keyDockerConfigJSON: base64.StdEncoding.EncodeToString(encoded),
 		},
 	}
 

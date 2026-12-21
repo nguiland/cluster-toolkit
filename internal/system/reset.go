@@ -16,24 +16,24 @@ import (
 )
 
 const (
-	flannelPodNetworkCIDR = "10.244.0.0/16"
+	cidrFlannelPodNetwork = "10.244.0.0/16"
 
-	csiDriverVersion = "v1.17.1"
-	csiDriverBaseURL = "https://raw.githubusercontent.com/kubernetes-csi/csi-driver-host-path/"
+	versionCSIDriver = "v1.17.1"
+	urlCSIDriverBase = "https://raw.githubusercontent.com/kubernetes-csi/csi-driver-host-path/"
 
-	csiHostPathDriverInfo = "/deploy/kubernetes-1.30/hostpath/csi-hostpath-driverinfo.yaml"
-	csiHostPathPlugin     = "/deploy/kubernetes-1.30/hostpath/csi-hostpath-plugin.yaml"
-	csiHostPathTesting    = "/deploy/kubernetes-1.30/hostpath/csi-hostpath-testing.yaml"
-	csiStorageClass       = "/examples/csi-storageclass.yaml"
+	manifestCSIHostPathDriverInfo = "/deploy/kubernetes-1.30/hostpath/csi-hostpath-driverinfo.yaml"
+	manifestCSIHostPathPlugin     = "/deploy/kubernetes-1.30/hostpath/csi-hostpath-plugin.yaml"
+	manifestCSIHostPathTesting    = "/deploy/kubernetes-1.30/hostpath/csi-hostpath-testing.yaml"
+	manifestCSIStorageClass       = "/examples/csi-storageclass.yaml"
 
-	csiHostPathPluginStatefulSet = "csi-hostpathplugin"
-	csiHostPathSocatStatefulSet  = "csi-hostpath-socat"
+	statefulSetCSIHostPathPlugin = "csi-hostpathplugin"
+	statefulSetCSIHostPathSocat  = "csi-hostpath-socat"
 
-	csiStorageClassName = "csi-hostpath-sc"
+	storageClassCSI = "csi-hostpath-sc"
 
-	kubeConfigFile = "config"
+	fileKubeConfig = "config"
 
-	clusterRestartDelay = 5 * time.Second
+	delayClusterRestart = 5 * time.Second
 )
 
 func ResetKubeadm(ctx context.Context, runner execx.Runner) error {
@@ -67,7 +67,7 @@ func ResetKubeadm(ctx context.Context, runner execx.Runner) error {
 		return err
 	}
 
-	time.Sleep(clusterRestartDelay)
+	time.Sleep(delayClusterRestart)
 
 	if err := restartClusterServices(ctx, runner); err != nil {
 		return err
@@ -92,7 +92,7 @@ func resetCluster(ctx context.Context, runner execx.Runner, home string) error {
 		{"sudo", "iptables", "-t", "nat", "-F"},
 		{"sudo", "iptables", "-F"},
 		{"sudo", "iptables", "-A", "INPUT", "-p", "tcp", "--dport", "22", "-j", "ACCEPT"},
-		{"sudo", toolname.Kubeadm, "init", "--pod-network-cidr=" + flannelPodNetworkCIDR},
+		{"sudo", toolname.Kubeadm, "init", "--pod-network-cidr=" + cidrFlannelPodNetwork},
 	}
 
 	for _, step := range steps {
@@ -109,7 +109,7 @@ func configureKubeConfig(ctx context.Context, runner execx.Runner, home string) 
 		return err
 	}
 
-	kubeConfig := filepath.Join(home, kubeConfigFile)
+	kubeConfig := filepath.Join(home, fileKubeConfig)
 
 	if err := runner.Run(ctx, "sudo", "cp", "-i", "/etc/kubernetes/admin.conf", kubeConfig); err != nil {
 		return err
@@ -161,12 +161,12 @@ func restartClusterServices(ctx context.Context, runner execx.Runner) error {
 }
 
 func installCSIHostPath(ctx context.Context, runner execx.Runner) error {
-	base := csiDriverBaseURL + csiDriverVersion
+	base := urlCSIDriverBase + versionCSIDriver
 
 	for _, path := range []string{
-		csiHostPathDriverInfo,
-		csiHostPathPlugin,
-		csiHostPathTesting,
+		manifestCSIHostPathDriverInfo,
+		manifestCSIHostPathPlugin,
+		manifestCSIHostPathTesting,
 	} {
 		if err := kubectl.Apply(ctx, runner, kubectl.OptionFilename, base+path); err != nil {
 			return err
@@ -174,8 +174,8 @@ func installCSIHostPath(ctx context.Context, runner execx.Runner) error {
 	}
 
 	for _, name := range []string{
-		csiHostPathPluginStatefulSet,
-		csiHostPathSocatStatefulSet,
+		statefulSetCSIHostPathPlugin,
+		statefulSetCSIHostPathSocat,
 	} {
 		patch := `{"spec":{"template":{"spec":{"tolerations":[{"operator":"Exists"}]}}}}`
 		if err := kubectl.Patch(ctx, runner, string(resource.TypeStatefulset), name, "-p", patch); err != nil {
@@ -183,13 +183,13 @@ func installCSIHostPath(ctx context.Context, runner execx.Runner) error {
 		}
 	}
 
-	if err := kubectl.Apply(ctx, runner, kubectl.OptionFilename, base+csiStorageClass); err != nil {
+	if err := kubectl.Apply(ctx, runner, kubectl.OptionFilename, base+manifestCSIStorageClass); err != nil {
 		return err
 	}
 
 	return kubectl.Patch(
 		ctx,
-		runner, string(resource.TypeStorageclass), csiStorageClassName,
+		runner, string(resource.TypeStorageclass), storageClassCSI,
 		"-p", `{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}`,
 	)
 }

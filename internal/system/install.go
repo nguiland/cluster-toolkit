@@ -17,8 +17,8 @@ import (
 )
 
 const (
-	systemdUnitDirectory = "/etc/systemd/system"
-	systemdUnitTemplate  = "on-premises/systemd/port-forward.service"
+	directorySystemdUnit = "/etc/systemd/system"
+	templateSystemdUnit  = "on-premises/systemd/port-forward.service"
 )
 
 func Install(ctx context.Context, cfg config.Config, address string) error {
@@ -35,7 +35,7 @@ func Install(ctx context.Context, cfg config.Config, address string) error {
 		return err
 	}
 
-	source := filepath.Join(root, systemdUnitTemplate)
+	source := filepath.Join(root, templateSystemdUnit)
 	data, err := os.ReadFile(source)
 	if err != nil {
 		return err
@@ -80,7 +80,7 @@ func findDeployRoot() (string, error) {
 	}
 
 	for dir := root; ; dir = filepath.Dir(dir) {
-		if _, err := os.Stat(filepath.Join(dir, systemdUnitTemplate)); err == nil {
+		if _, err := os.Stat(filepath.Join(dir, templateSystemdUnit)); err == nil {
 			root = dir
 			break
 		}
@@ -111,7 +111,7 @@ func installService(ctx context.Context, service string) error {
 	cmd := exec.CommandContext(
 		ctx,
 		"sudo", "tee",
-		filepath.Join(systemdUnitDirectory, infra.ServicePortForward),
+		filepath.Join(directorySystemdUnit, infra.ServicePortForward),
 	)
 
 	cmd.Stdin = strings.NewReader(service)

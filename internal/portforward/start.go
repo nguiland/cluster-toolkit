@@ -25,8 +25,8 @@ func (m Manager) Start(ctx context.Context, cfg config.Config, namespace, host s
 		port string
 		name string
 	}{
-		{keycloakPort, keycloakService},
-		{forgejoPort, forgejoService},
+		{portKeycloak, serviceKeycloak},
+		{portForgejo, serviceForgejo},
 	}
 
 	for _, service := range services {
@@ -71,7 +71,7 @@ func (m Manager) checkExistingForward(
 	conn, err := net.DialTimeout(
 		"tcp",
 		net.JoinHostPort(host, port),
-		portCheckTimeout,
+		timeoutPortCheck,
 	)
 	if err != nil {
 		return false
@@ -142,7 +142,7 @@ func startForward(runner execx.Runner, args kubectl.PortForwardArgs, logPath str
 	f, err := os.OpenFile(
 		logPath,
 		os.O_CREATE|os.O_APPEND|os.O_WRONLY,
-		logFileMode,
+		modeLogFile,
 	)
 	if err != nil {
 		return err
@@ -161,12 +161,12 @@ func startForward(runner execx.Runner, args kubectl.PortForwardArgs, logPath str
 		_ = f.Close()
 	}()
 
-	time.Sleep(startupWait)
+	time.Sleep(waitStartup)
 
 	conn, err := net.DialTimeout(
 		"tcp",
 		net.JoinHostPort(args.Host, args.Port),
-		portBindTimeout,
+		timeoutPortBind,
 	)
 	if err == nil {
 		_ = conn.Close()

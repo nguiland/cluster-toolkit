@@ -32,7 +32,7 @@ func (d DockerDesktop) Configure(ctx context.Context) error {
 				d.Runner,
 				"--for="+resource.ConditionReady,
 				"node/"+d.Node,
-				"--timeout="+provider.NodeReadyTimeout,
+				"--timeout="+provider.TimeoutNodeReady,
 			)
 		},
 	); err != nil {
@@ -55,14 +55,14 @@ func (d DockerDesktop) configureKubelet(ctx context.Context) error {
 		d.Node,
 		"sh",
 		"-ec",
-		kubeletScript,
+		scriptKubelet,
 	)
 }
 
 func (d DockerDesktop) configureContainerdRegistryRoute(
 	ctx context.Context,
 ) error {
-	expectedAuth := strings.TrimRight(containerdHostsConfig, "\n")
+	expectedAuth := strings.TrimRight(configContainerdHosts, "\n")
 
 	return d.Runner.Run(
 		ctx,
@@ -71,7 +71,7 @@ func (d DockerDesktop) configureContainerdRegistryRoute(
 		d.Node,
 		"sh",
 		"-ec",
-		containerdRouteScript,
+		scriptContainerdRoute,
 		"sh",
 		expectedAuth,
 	)

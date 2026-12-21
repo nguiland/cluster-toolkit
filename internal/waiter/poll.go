@@ -14,7 +14,7 @@ var errPollTimedOut = errors.New("Timed out waiting")
 func parseTimeout(s string) time.Duration {
 	d, err := time.ParseDuration(s)
 	if err != nil {
-		return defaultWaitTimeout
+		return timeoutDefaultWait
 	}
 	return d
 }
@@ -53,7 +53,7 @@ func PollCondition(
 	check func(context.Context) (bool, error),
 ) error {
 	if poll <= 0 {
-		poll = defaultPollInterval
+		poll = intervalDefaultPoll
 	}
 
 	return Track(ctx, taskName, message, detail, func(ctx context.Context) error {

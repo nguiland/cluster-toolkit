@@ -19,7 +19,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/version"
 )
 
-const maxDownloadSize = 256 << 20
+const sizeMaxDownload = 256 << 20
 
 var downloadClient = &http.Client{
 	Timeout: 5 * time.Minute,
@@ -62,7 +62,7 @@ func (r resolver) download(ctx context.Context, tool, release, destination strin
 	if err != nil {
 		return fmt.Errorf("Could not parse %s checksum: %w", tool, err)
 	}
-	data, err := fetch(ctx, url, maxDownloadSize)
+	data, err := fetch(ctx, url, sizeMaxDownload)
 	if err != nil {
 		return fmt.Errorf("Could not download %s: %w", tool, err)
 	}
@@ -169,7 +169,7 @@ func extractFlux(data []byte) ([]byte, error) {
 		if hdr.Name != "flux" && hdr.Name != "./flux" {
 			continue
 		}
-		if hdr.Typeflag != tar.TypeReg || hdr.Size < 0 || hdr.Size > maxDownloadSize {
+		if hdr.Typeflag != tar.TypeReg || hdr.Size < 0 || hdr.Size > sizeMaxDownload {
 			return nil, fmt.Errorf("Invalid flux archive entry")
 		}
 		return io.ReadAll(tr)

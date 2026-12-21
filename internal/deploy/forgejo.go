@@ -24,17 +24,17 @@ func (o Orchestrator) cleanupDeployment(state *deploymentState) error {
 func (o Orchestrator) prepareForgejo(ctx context.Context, environment string, state deploymentState) error {
 	release := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejo, resource.TypeHelmRelease)
 	bootstrap := resource.NewReference(state.namespace, infra.KustomizationForgejoReleases, resource.TypeKustomization)
-	if err := o.Flux.WaitDependencies(ctx, release, bootstrap, deploymentWaitTimeout); err != nil {
+	if err := o.Flux.WaitDependencies(ctx, release, bootstrap, timeoutDeploymentWait); err != nil {
 		return err
 	}
 
 	ref := resource.NewReference(state.namespace, infra.KustomizationPostgres, resource.TypeKustomization)
-	if err := o.Flux.Ensure(ctx, ref, dependencyWaitTimeout, true); err != nil {
+	if err := o.Flux.Ensure(ctx, ref, timeoutDependencyWait, true); err != nil {
 		return err
 	}
 
 	ref = resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejo, resource.TypeHelmRelease)
-	if err := o.Flux.Ensure(ctx, ref, deploymentWaitTimeout, false); err != nil {
+	if err := o.Flux.Ensure(ctx, ref, timeoutDeploymentWait, false); err != nil {
 		return err
 	}
 
@@ -48,7 +48,7 @@ func (o Orchestrator) prepareForgejo(ctx context.Context, environment string, st
 		state.namespace,
 		state.bootstrapNamespace,
 		apiURL,
-		platformOrganization,
+		organizationPlatform,
 	); err != nil {
 		return err
 	}
@@ -62,12 +62,12 @@ func (o Orchestrator) prepareForgejo(ctx context.Context, environment string, st
 	}
 
 	ref = resource.NewReference(state.namespace, infra.KustomizationTektonCatalog, resource.TypeKustomization)
-	if err = o.Flux.Ensure(ctx, ref, deploymentWaitTimeout, true); err != nil {
+	if err = o.Flux.Ensure(ctx, ref, timeoutDeploymentWait, true); err != nil {
 		return err
 	}
 
 	ref = resource.NewReference(state.bootstrapNamespace, infra.HelmRepositoryOciRegistry, resource.TypeHelmRepository)
-	if err = o.wait(ctx, ref, resource.ConditionExists, dependencyWaitTimeout); err != nil {
+	if err = o.wait(ctx, ref, resource.ConditionExists, timeoutDependencyWait); err != nil {
 		return err
 	}
 
@@ -77,7 +77,7 @@ func (o Orchestrator) prepareForgejo(ctx context.Context, environment string, st
 	}
 
 	for _, pipelineRef := range pipelineReferences {
-		if err = o.wait(ctx, pipelineRef, resource.ConditionExists, deploymentWaitTimeout); err != nil {
+		if err = o.wait(ctx, pipelineRef, resource.ConditionExists, timeoutDeploymentWait); err != nil {
 			return err
 		}
 	}
@@ -96,17 +96,17 @@ func (o Orchestrator) publishRegistryProvisioner(ctx context.Context, state *dep
 	if err := o.runPipelineBatch(ctx, pipelineBatch{
 		namespace:          state.namespace,
 		bootstrapNamespace: state.bootstrapNamespace,
-		organization:       platformOrganization,
+		organization:       organizationPlatform,
 		entries: []pipelineBatchEntry{
 			{
-				repository: forgejoRegistryProvisionerImageRepository,
-				manifest:   forgejoRegistryProvisionerImageManifest,
-				label:      labelPrefixImage + forgejoRegistryProvisionerImageManifest,
+				repository: repositoryAppsForgejoRegistryProvisioner,
+				manifest:   manifestForgejoRegistryProvisionerImage,
+				label:      labelPrefixImage + manifestForgejoRegistryProvisionerImage,
 			},
 			{
-				repository: forgejoRegistryProvisionerChartRepository,
-				manifest:   forgejoRegistryProvisionerChartManifest,
-				label:      labelPrefixChart + forgejoRegistryProvisionerChartManifest,
+				repository: repositoryChartsForgejoRegistryProvisioner,
+				manifest:   manifestForgejoRegistryProvisionerChart,
+				label:      labelPrefixChart + manifestForgejoRegistryProvisionerChart,
 			},
 		},
 	}); err != nil {
@@ -118,12 +118,12 @@ func (o Orchestrator) publishRegistryProvisioner(ctx context.Context, state *dep
 	}
 
 	ref := provisioner
-	if err := o.Flux.Ensure(ctx, ref, deploymentWaitTimeout, false); err != nil {
+	if err := o.Flux.Ensure(ctx, ref, timeoutDeploymentWait, false); err != nil {
 		return err
 	}
 
 	ref = resource.NewReference(state.bootstrapNamespace, infra.ResourceRegistryCredentials, resource.TypeForgejoRegistryCredentials)
-	if err := o.wait(ctx, ref, resource.ConditionReady, dependencyWaitTimeout); err != nil {
+	if err := o.wait(ctx, ref, resource.ConditionReady, timeoutDependencyWait); err != nil {
 		return err
 	}
 
@@ -138,17 +138,17 @@ func (o Orchestrator) publishGitEventListener(ctx context.Context, state *deploy
 	if err := o.runPipelineBatch(ctx, pipelineBatch{
 		namespace:          state.namespace,
 		bootstrapNamespace: state.bootstrapNamespace,
-		organization:       platformOrganization,
+		organization:       organizationPlatform,
 		entries: []pipelineBatchEntry{
 			{
-				repository: gitEventListenerImageRepository,
-				manifest:   gitEventListenerImageManifest,
-				label:      labelPrefixImage + gitEventListenerImageManifest,
+				repository: repositoryAppsGitEventListener,
+				manifest:   manifestGitEventListenerImage,
+				label:      labelPrefixImage + manifestGitEventListenerImage,
 			},
 			{
-				repository: gitEventListenerChartRepository,
-				manifest:   gitEventListenerChartManifest,
-				label:      labelPrefixChart + gitEventListenerChartManifest,
+				repository: repositoryChartsGitEventListener,
+				manifest:   manifestGitEventListenerChart,
+				label:      labelPrefixChart + manifestGitEventListenerChart,
 			},
 		},
 	}); err != nil {
@@ -162,7 +162,7 @@ func (o Orchestrator) publishGitEventListener(ctx context.Context, state *deploy
 	); err == nil {
 		chart := state.bootstrapNamespace + "-" + infra.HelmReleaseGitEventListener
 		ref := resource.NewReference(state.bootstrapNamespace, chart, resource.TypeHelmChart)
-		if err = o.wait(ctx, ref, resource.ConditionExists, chartWaitTimeout); err != nil {
+		if err = o.wait(ctx, ref, resource.ConditionExists, timeoutChartWait); err != nil {
 			return err
 		}
 
@@ -175,7 +175,7 @@ func (o Orchestrator) publishGitEventListener(ctx context.Context, state *deploy
 		return err
 	}
 
-	return o.Flux.Ensure(ctx, listener, deploymentWaitTimeout, true)
+	return o.Flux.Ensure(ctx, listener, timeoutDeploymentWait, true)
 }
 
 func (o Orchestrator) verifyHandoff(ctx context.Context, namespace string) error {
@@ -204,7 +204,7 @@ func (o Orchestrator) verifyHandoff(ctx context.Context, namespace string) error
 		}
 	}
 
-	if secret.Metadata.Annotations[forgejoBootstrapNamespaceAnnotation] != "" || !managed {
+	if secret.Metadata.Annotations[infra.AnnotationBootstrapNamespace] != "" || !managed {
 		return fmt.Errorf(
 			"%s did not take ownership of %s/%s",
 			resource.KindForgejoRegistryCredentials,

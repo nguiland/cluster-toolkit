@@ -4,27 +4,26 @@ import "github.com/nguiland/cluster-toolkit/internal/infra"
 
 const (
 	// Pipeline manifests.
-	forgejoRegistryProvisionerImageManifest = infra.PipelineGoDocker + "/forgejo-registry-provisioner.yaml"
-	forgejoRegistryProvisionerChartManifest = infra.PipelineHelmPublish + "/forgejo-registry-provisioner.yaml"
-	gitEventListenerImageManifest           = infra.PipelineGoDocker + "/git-event-listener.yaml"
-	gitEventListenerChartManifest           = infra.PipelineHelmPublish + "/git-event-listener.yaml"
+	manifestForgejoRegistryProvisionerImage = infra.PipelineGoDocker + "/forgejo-registry-provisioner.yaml"
+	manifestForgejoRegistryProvisionerChart = infra.PipelineHelmPublish + "/forgejo-registry-provisioner.yaml"
+	manifestGitEventListenerImage           = infra.PipelineGoDocker + "/git-event-listener.yaml"
+	manifestGitEventListenerChart           = infra.PipelineHelmPublish + "/git-event-listener.yaml"
 
 	// Pipeline label prefixes.
 	labelPrefixImage = "image: "
 	labelPrefixChart = "chart: "
 
 	// Repository names.
-	forgejoRegistryProvisionerImageRepository = "apps-forgejo-registry-provisioner"
-	forgejoRegistryProvisionerChartRepository = "charts-forgejo-registry-provisioner"
-	gitEventListenerImageRepository           = "apps-git-event-listener"
-	gitEventListenerChartRepository           = "charts-git-event-listener"
+	repositoryAppsForgejoRegistryProvisioner   = "apps-forgejo-registry-provisioner"
+	repositoryChartsForgejoRegistryProvisioner = "charts-forgejo-registry-provisioner"
+	repositoryAppsGitEventListener             = "apps-git-event-listener"
+	repositoryChartsGitEventListener           = "charts-git-event-listener"
 
-	// Forgejo organization and ownership metadata.
-	platformOrganization                = "platform"
-	forgejoBootstrapNamespaceAnnotation = "registry.nguiland.org/bootstrap-namespace"
+	// Forgejo organization.
+	organizationPlatform = "platform"
 
 	// Timeouts.
-	dependencyWaitTimeout = "10m"
-	deploymentWaitTimeout = "15m"
-	chartWaitTimeout      = "1m"
+	timeoutDependencyWait = "10m"
+	timeoutDeploymentWait = "15m"
+	timeoutChartWait      = "1m"
 )

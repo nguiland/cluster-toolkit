@@ -3,8 +3,8 @@ package waiter
 import "time"
 
 const (
-	defaultWaitTimeout  = 10 * time.Minute
-	defaultPollInterval = 2 * time.Second
+	timeoutDefaultWait  = 10 * time.Minute
+	intervalDefaultPoll = 2 * time.Second
 )
 
 const (

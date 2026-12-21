@@ -3,9 +3,9 @@ package flux
 import "time"
 
 const (
-	optionalDiscoveryTimeout = "1m"
+	timeoutOptionalDiscovery = "1m"
 
-	mergePatchType = "merge"
+	typeMergePatch = "merge"
 )
 
-const defaultPollInterval = 2 * time.Second
+const intervalDefaultPoll = 2 * time.Second

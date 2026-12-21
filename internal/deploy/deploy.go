@@ -60,7 +60,7 @@ func (o Orchestrator) Deploy(ctx context.Context, environment, namespace string)
 	}
 
 	ref := resource.NewReference(namespace, infra.KustomizationCommon, resource.TypeKustomization)
-	if err := o.Flux.Ensure(ctx, ref, deploymentWaitTimeout, false); err != nil {
+	if err := o.Flux.Ensure(ctx, ref, timeoutDeploymentWait, false); err != nil {
 		return err
 	}
 

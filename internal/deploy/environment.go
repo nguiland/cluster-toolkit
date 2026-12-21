@@ -14,12 +14,12 @@ func (o Orchestrator) prepareEnvironment(ctx context.Context, environment, names
 	}
 
 	ref := resource.NewReference(infra.NamespaceFluxSystem, infra.KustomizationNamespace, resource.TypeKustomization)
-	if err := o.Flux.Wait(ctx, ref, deploymentWaitTimeout); err != nil {
+	if err := o.Flux.Wait(ctx, ref, timeoutDeploymentWait); err != nil {
 		return err
 	}
 
 	ref = resource.NewReference(namespace, infra.KustomizationCommon, resource.TypeKustomization)
-	return o.Flux.Ensure(ctx, ref, deploymentWaitTimeout, false)
+	return o.Flux.Ensure(ctx, ref, timeoutDeploymentWait, false)
 }
 
 func (o Orchestrator) configureProvider(ctx context.Context, environment string) error {

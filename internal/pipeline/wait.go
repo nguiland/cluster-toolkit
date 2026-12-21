@@ -23,7 +23,7 @@ func (r Runner) WaitTask(
 ) error {
 	w := waiter.ResourceWaiter{
 		Runner:   r.Cmd,
-		Poll:     pipelinePollInterval,
+		Poll:     intervalPipelinePoll,
 		TaskName: taskName,
 	}
 
@@ -33,7 +33,7 @@ func (r Runner) WaitTask(
 		ctx,
 		ref,
 		resource.ConditionSucceeded,
-		pipelineRunWaitTimeout,
+		timeoutPipelineRunWait,
 	)
 
 	if err != nil {

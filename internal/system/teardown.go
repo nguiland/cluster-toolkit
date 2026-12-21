@@ -15,7 +15,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/toolname"
 )
 
-const teardownDelay = 2 * time.Second
+const delayTeardown = 2 * time.Second
 
 func Teardown(ctx context.Context, runner execx.Runner) error {
 	if !confirmTeardown() {
@@ -25,7 +25,7 @@ func Teardown(ctx context.Context, runner execx.Runner) error {
 
 	uninstallFlux(ctx, runner)
 	scaleWorkloadsDown(ctx, runner)
-	time.Sleep(teardownDelay)
+	time.Sleep(delayTeardown)
 
 	removeKyvernoConversionWebhooks(ctx, runner)
 	removeWebhooks(ctx, runner)

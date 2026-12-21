@@ -35,7 +35,7 @@ func (c Client) waitForCertificates(ctx context.Context, namespace string) error
 			ctx,
 			ref,
 			resource.ConditionReady,
-			certificateWaitTimeout,
+			timeoutCertificateWait,
 		); err != nil {
 			return err
 		}
@@ -55,7 +55,7 @@ func (c Client) organizationHTTPClient(ctx context.Context) (*http.Client, error
 	}
 
 	return &http.Client{
-		Timeout: forgejoHTTPTimeout,
+		Timeout: timeoutForgejoHTTP,
 		Transport: &http.Transport{
 			TLSClientConfig: &tls.Config{
 				RootCAs:    roots,
@@ -100,7 +100,7 @@ func (c Client) appendRootCA(ctx context.Context, roots *x509.CertPool) error {
 	}
 
 	pem, err := base64.StdEncoding.DecodeString(
-		secret.Data[rootCACertificateKey],
+		secret.Data[keyRootCACertificate],
 	)
 	if err != nil || !roots.AppendCertsFromPEM(pem) {
 		return fmt.Errorf(
@@ -108,7 +108,7 @@ func (c Client) appendRootCA(ctx context.Context, roots *x509.CertPool) error {
 			resource.KindSecret,
 			infra.NamespaceCertManager,
 			infra.SecretRootCAPublic,
-			rootCACertificateKey,
+			keyRootCACertificate,
 		)
 	}
 

@@ -41,20 +41,20 @@ func (d DockerDesktop) installRegistryTrust(ctx context.Context) error {
 		d.Node,
 		"sh",
 		"-ec",
-		"mkdir -p /etc/containerd/certs.d/host.docker.internal:443 && cat > "+containerdCertPath,
+		"mkdir -p /etc/containerd/certs.d/host.docker.internal:443 && cat > "+pathContainerdCert,
 	); err != nil {
 		return err
 	}
 
 	return d.Runner.Pipe(
 		ctx,
-		[]byte(containerdHostsConfig),
+		[]byte(configContainerdHosts),
 		toolname.Docker,
 		"exec",
 		"-i",
 		d.Node,
 		"sh",
 		"-ec",
-		"cat > "+containerdConfigPath,
+		"cat > "+pathContainerdConfig,
 	)
 }

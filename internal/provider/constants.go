@@ -10,10 +10,10 @@ const (
 	JSONPathSpecClusterIP = "jsonpath={.spec.clusterIP}"
 	JSONPathDataRootCA    = `jsonpath={.data.ca\.crt}`
 
-	ResourceReadyTimeout = "10m"
-	CoreDNSWaitTimeout   = "10m"
-	RolloutTimeout       = "5m"
-	NodeReadyTimeout     = "2m"
+	TimeoutResourceReady = "10m"
+	TimeoutCoreDNSWait   = "10m"
+	TimeoutRollout       = "5m"
+	TimeoutNodeReady     = "2m"
 )
 
-const PollInterval = 2 * time.Second
+const IntervalPoll = 2 * time.Second

@@ -337,7 +337,7 @@ func TestDependencySnapshot_ResourceIdentityGenerationOrOwnerChanges_DetectChang
 
 func TestWaitDependencyLevels_MultipleLevelsContainIndependentDependencies_LimitParallelismAndRespectOrder(t *testing.T) {
 	var first []resource.Reference
-	for i := 0; i < dependencyWaitConcurrency+1; i++ {
+	for i := 0; i < concurrencyDependencyWait+1; i++ {
 		first = append(first, resource.NewReference("local", fmt.Sprint(i), resource.TypeSecret))
 	}
 	last := resource.NewReference("local", "dependent", resource.TypeSecret)
@@ -353,7 +353,7 @@ func TestWaitDependencyLevels_MultipleLevelsContainIndependentDependencies_Limit
 	}()
 	defer close(unblock)
 
-	for range dependencyWaitConcurrency {
+	for range concurrencyDependencyWait {
 		select {
 		case <-started:
 		case <-time.After(time.Second):
@@ -365,7 +365,7 @@ func TestWaitDependencyLevels_MultipleLevelsContainIndependentDependencies_Limit
 		t.Fatalf("wait started beyond concurrency limit: %s", ref)
 	case <-time.After(50 * time.Millisecond):
 	}
-	for range dependencyWaitConcurrency {
+	for range concurrencyDependencyWait {
 		unblock <- struct{}{}
 	}
 	select {

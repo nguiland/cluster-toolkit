@@ -36,7 +36,7 @@ func (r Runner) Start(
 
 	content := repl.Replace(string(data))
 
-	tmp, err := os.CreateTemp("", manifestTempPattern)
+	tmp, err := os.CreateTemp("", patternManifestTemp)
 	if err != nil {
 		return "", fmt.Errorf("Unable to create temporary %s manifest: %w", resource.KindPipelineRun, err)
 	}

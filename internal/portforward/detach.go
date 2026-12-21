@@ -24,7 +24,7 @@ func (m Manager) Detach(
 		return err
 	}
 	if host == "" {
-		host = defaultHost
+		host = hostDefault
 	}
 
 	logPath := cfg.PortForwardLogFile
@@ -34,7 +34,7 @@ func (m Manager) Detach(
 	f, err := os.OpenFile(
 		logPath,
 		os.O_CREATE|os.O_APPEND|os.O_WRONLY,
-		logFileMode,
+		modeLogFile,
 	)
 	if err != nil {
 		return err
@@ -64,7 +64,7 @@ func rotateDetachLog(path string) {
 	oldPath := path + ".old"
 
 	if old, err := os.Stat(oldPath); err == nil &&
-		time.Since(old.ModTime()) > oldLogRetention {
+		time.Since(old.ModTime()) > retentionOldLog {
 		_ = os.Remove(oldPath)
 	}
 

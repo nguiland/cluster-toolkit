@@ -55,7 +55,7 @@ func findManifestRoot() (string, error) {
 	}
 
 	for dir := cwd; ; dir = filepath.Dir(dir) {
-		candidate := filepath.Join(dir, manifestDirectory)
+		candidate := filepath.Join(dir, directoryManifest)
 
 		if info, err := os.Stat(candidate); err == nil && info.IsDir() {
 			return candidate, nil
@@ -67,5 +67,5 @@ func findManifestRoot() (string, error) {
 		}
 	}
 
-	return filepath.Join(cwd, manifestDirectory), nil
+	return filepath.Join(cwd, directoryManifest), nil
 }

@@ -20,7 +20,7 @@ func New(runner execx.Runner) Client {
 		Runner: runner,
 		Waiter: waiter.ResourceWaiter{
 			Runner: runner,
-			Poll:   defaultPollInterval,
+			Poll:   intervalDefaultPoll,
 		},
 	}
 }
@@ -34,7 +34,7 @@ func (c Client) Ensure(ctx context.Context, ref resource.Reference, timeout stri
 		if _, err := kubectl.Get(
 			ctx, c.Runner, ref.Type, ref.Name, kubectl.OptionNamespace, ref.Namespace,
 		); err != nil {
-			if err = c.Waiter.Wait(ctx, ref, resource.ConditionExists, optionalDiscoveryTimeout); err != nil {
+			if err = c.Waiter.Wait(ctx, ref, resource.ConditionExists, timeoutOptionalDiscovery); err != nil {
 				logx.Info(
 					"Optional " + string(ref.Type) + "/" + ref.Name +
 						" was not found in namespace " + ref.Namespace + "; skipping",

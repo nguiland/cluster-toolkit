@@ -6,7 +6,7 @@ import (
 )
 
 func Health(addr, port string) bool {
-	client := http.Client{Timeout: healthCheckTimeout}
+	client := http.Client{Timeout: timeoutHealthCheck}
 
 	resp, err := client.Get("http://" + net.JoinHostPort(addr, port))
 	if err != nil {

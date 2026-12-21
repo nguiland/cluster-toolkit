@@ -19,7 +19,7 @@ import (
 const (
 	labelKustomizationName      = "kustomize.toolkit.fluxcd.io/name"
 	labelKustomizationNamespace = "kustomize.toolkit.fluxcd.io/namespace"
-	dependencyWaitConcurrency   = 4
+	concurrencyDependencyWait   = 4
 )
 
 type dependencySnapshot struct {
@@ -90,7 +90,7 @@ func (c Client) discoverDependencyGraph(
 		"Discovering dependencies for "+targetName,
 		"discovering Flux dependencies",
 		timeout,
-		defaultPollInterval,
+		intervalDefaultPoll,
 		func(ctx context.Context) (bool, error) {
 			var complete bool
 			var err error
@@ -291,7 +291,7 @@ func (c Client) waitDependency(ctx context.Context, ref resource.Reference, time
 		fmt.Sprintf(waiter.FormatWaitMessage, ref.Type, ref.Name, description, ref.Namespace),
 		fmt.Sprintf(waiter.FormatWaitDetail, description, ref.Namespace),
 		timeout,
-		defaultPollInterval,
+		intervalDefaultPoll,
 		func(ctx context.Context) (bool, error) {
 			raw, found, err := c.readDependency(ctx, ref)
 			if err != nil {
@@ -379,8 +379,8 @@ func waitDependencyLevel(
 	level []resource.Reference,
 	wait func(context.Context, resource.Reference) error,
 ) error {
-	for start := 0; start < len(level); start += dependencyWaitConcurrency {
-		end := min(start+dependencyWaitConcurrency, len(level))
+	for start := 0; start < len(level); start += concurrencyDependencyWait {
+		end := min(start+concurrencyDependencyWait, len(level))
 		if err := waitDependencyBatch(ctx, level[start:end], wait); err != nil {
 			return err
 		}

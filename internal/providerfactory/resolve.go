@@ -19,7 +19,7 @@ func Resolve(cfg config.Config, env string, runner execx.Runner) (provider.Local
 
 	providerName := strings.ToLower(cfg.LocalClusterProvider)
 	switch providerName {
-	case config.DockerDesktopProvider:
+	case config.ProviderDockerDesktop:
 		p := dockerdesktop.New(cfg, runner)
 		if node := cfg.DockerDesktopNode; node != "" {
 			p.Node = node

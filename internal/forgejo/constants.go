@@ -3,28 +3,28 @@ package forgejo
 import "time"
 
 const (
-	forgejoSchemeKey = "FORGEJO_SCHEME"
-	forgejoHostKey   = "FORGEJO_HOST"
+	keyForgejoScheme = "FORGEJO_SCHEME"
+	keyForgejoHost   = "FORGEJO_HOST"
 
-	imageRegistryHostKey = "IMAGE_REGISTRY_HOST"
-	imageRegistryPortKey = "IMAGE_REGISTRY_PORT"
+	keyImageRegistryHost = "IMAGE_REGISTRY_HOST"
+	keyImageRegistryPort = "IMAGE_REGISTRY_PORT"
 
-	forgejoAdminUsernameKey = "username"
-	forgejoAdminPasswordKey = "password"
+	keyForgejoAdminUsername = "username"
+	keyForgejoAdminPassword = "password"
 
-	rootCACertificateKey = "ca.crt"
+	keyRootCACertificate = "ca.crt"
 
-	dockerConfigJSONKey    = ".dockerconfigjson"
-	dockerConfigSecretType = "kubernetes.io/dockerconfigjson"
+	keyDockerConfigJSON    = ".dockerconfigjson"
+	typeDockerConfigSecret = "kubernetes.io/dockerconfigjson"
 
-	forgejoOrganizationsAPIPath = "/api/v1/orgs"
-	privateVisibility           = "private"
+	pathForgejoOrganizationsAPI = "/api/v1/orgs"
+	visibilityPrivate           = "private"
 )
 
 const (
-	certificateWaitTimeout = "10m"
+	timeoutCertificateWait = "10m"
 
-	forgejoHTTPTimeout   = 20 * time.Second
-	forgejoRetryInterval = 2 * time.Second
-	forgejoRetryCount    = 10
+	timeoutForgejoHTTP   = 20 * time.Second
+	intervalForgejoRetry = 2 * time.Second
+	countForgejoRetry    = 10
 )

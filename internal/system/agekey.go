@@ -16,9 +16,9 @@ import (
 )
 
 const (
-	ageKeyPrefix     = "AGE-SECRET-KEY-"
-	ageKeyTempPrefix = "age-key-"
-	ageKeySecretName = "sops-age-keys"
+	prefixAgeKey     = "AGE-SECRET-KEY-"
+	prefixAgeKeyTemp = "age-key-"
+	secretAgeKey     = "sops-age-keys"
 )
 
 var errInstallationCancelled = fmt.Errorf("Installation cancelled")
@@ -37,7 +37,7 @@ func readAgeKey(path string) (string, error) {
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
 		line := strings.TrimSpace(scanner.Text())
-		if strings.HasPrefix(line, ageKeyPrefix) {
+		if strings.HasPrefix(line, prefixAgeKey) {
 			return line, nil
 		}
 	}
@@ -64,7 +64,7 @@ func confirmAgeKey(path string) bool {
 }
 
 func installAgeKey(ctx context.Context, runner execx.Runner, key string) error {
-	file, err := os.CreateTemp("", ageKeyTempPrefix+"*")
+	file, err := os.CreateTemp("", prefixAgeKeyTemp+"*")
 	if err != nil {
 		return err
 	}
@@ -78,7 +78,7 @@ func installAgeKey(ctx context.Context, runner execx.Runner, key string) error {
 
 	data, err := kubectl.Create(
 		ctx,
-		runner, string(resource.TypeSecret), "generic", ageKeySecretName,
+		runner, string(resource.TypeSecret), "generic", secretAgeKey,
 		kubectl.OptionNamespace, infra.NamespaceFluxSystem,
 		kubectl.OptionFromFile+"=identity.agekey="+tmpPath,
 		kubectl.OptionDryRun+"=client",

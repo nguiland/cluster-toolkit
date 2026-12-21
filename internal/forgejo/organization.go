@@ -61,8 +61,8 @@ func (c Client) adminCredentials(ctx context.Context, namespace string) (string,
 		return "", "", err
 	}
 
-	username := decode(secret.Data[forgejoAdminUsernameKey])
-	password := decode(secret.Data[forgejoAdminPasswordKey])
+	username := decode(secret.Data[keyForgejoAdminUsername])
+	password := decode(secret.Data[keyForgejoAdminPassword])
 
 	if username == "" || password == "" {
 		return "", "", fmt.Errorf("Forgejo administrator credentials are missing")
@@ -79,7 +79,7 @@ func ensurePrivateOrganization(
 	username string,
 	password string,
 ) error {
-	for attempt := range forgejoRetryCount {
+	for attempt := range countForgejoRetry {
 		statusCode, visibility, err := lookupOrganization(
 			ctx,
 			client,
@@ -89,8 +89,8 @@ func ensurePrivateOrganization(
 			password,
 		)
 		if err != nil {
-			if attempt < forgejoRetryCount-1 {
-				time.Sleep(forgejoRetryInterval)
+			if attempt < countForgejoRetry-1 {
+				time.Sleep(intervalForgejoRetry)
 				continue
 			}
 
@@ -101,11 +101,11 @@ func ensurePrivateOrganization(
 		case http.StatusBadGateway,
 			http.StatusServiceUnavailable,
 			http.StatusGatewayTimeout:
-			time.Sleep(forgejoRetryInterval)
+			time.Sleep(intervalForgejoRetry)
 			continue
 
 		case http.StatusOK:
-			if visibility != privateVisibility {
+			if visibility != visibilityPrivate {
 				return fmt.Errorf(
 					"Forgejo organization %s has visibility %s; expected private",
 					organization,
@@ -154,7 +154,7 @@ func lookupOrganization(
 	req, err := http.NewRequestWithContext(
 		ctx,
 		http.MethodGet,
-		strings.TrimRight(url, "/")+forgejoOrganizationsAPIPath+"/"+organization,
+		strings.TrimRight(url, "/")+pathForgejoOrganizationsAPI+"/"+organization,
 		nil,
 	)
 	if err != nil {
@@ -199,7 +199,7 @@ func createOrganization(
 	req, err := http.NewRequestWithContext(
 		ctx,
 		http.MethodPost,
-		strings.TrimRight(url, "/")+forgejoOrganizationsAPIPath,
+		strings.TrimRight(url, "/")+pathForgejoOrganizationsAPI,
 		body,
 	)
 	if err != nil {

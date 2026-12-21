@@ -21,7 +21,7 @@ import (
 func (d DockerDesktop) waitForRegistryPrerequisites(ctx context.Context) error {
 	w := waiter.ResourceWaiter{
 		Runner: d.Runner,
-		Poll:   provider.PollInterval,
+		Poll:   provider.IntervalPoll,
 	}
 
 	refs := []resource.Reference{
@@ -52,7 +52,7 @@ func (d DockerDesktop) waitForRegistryPrerequisites(ctx context.Context) error {
 			ctx,
 			ref,
 			condition,
-			provider.ResourceReadyTimeout,
+			provider.TimeoutResourceReady,
 		); err != nil {
 			return err
 		}
@@ -75,7 +75,7 @@ func (d DockerDesktop) coreDNSCorefile(ctx context.Context) (string, error) {
 }
 
 func containsCoreDNSRewrite(core string) bool {
-	return strings.Contains(core, coreDNSRewrite)
+	return strings.Contains(core, rewriteCoreDNS)
 }
 
 func (d DockerDesktop) nodeDNSUpstream(ctx context.Context) (string, error) {
@@ -98,7 +98,7 @@ func (d DockerDesktop) nodeDNSUpstream(ctx context.Context) (string, error) {
 			d.Node,
 			"sh",
 			"-ec",
-			dnsFallbackScript,
+			scriptDNSFallback,
 		)
 		if err != nil {
 			return "", err
@@ -163,7 +163,7 @@ func (d DockerDesktop) ensureCoreDNSForward(
 	ctx context.Context,
 	core, upstream string,
 ) error {
-	forward := coreDNSForwardPrefix + upstream + " {"
+	forward := prefixCoreDNSForward + upstream + " {"
 	if strings.Contains(core, forward) {
 		return nil
 	}
@@ -254,7 +254,7 @@ func (d DockerDesktop) ensureCoreDNSForward(
 				deployment,
 				kubectl.OptionNamespace,
 				infra.NamespaceKubeSystem,
-				"--timeout="+provider.RolloutTimeout,
+				"--timeout="+provider.TimeoutRollout,
 			)
 		},
 	)
@@ -271,7 +271,7 @@ func (d DockerDesktop) configureNodeDNS(
 		d.Node,
 		"sh",
 		"-ec",
-		setDNSScript,
+		scriptSetDNS,
 		"sh",
 		clusterDNS,
 	)
@@ -294,8 +294,8 @@ func waitCoreDNS(
 			"waiting for DNS forward rule in namespace %s",
 			infra.NamespaceKubeSystem,
 		),
-		provider.CoreDNSWaitTimeout,
-		provider.PollInterval,
+		provider.TimeoutCoreDNSWait,
+		provider.IntervalPoll,
 		func(ctx context.Context) (bool, error) {
 			core, err := kubectl.Get(
 				ctx,

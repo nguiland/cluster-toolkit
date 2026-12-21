@@ -11,7 +11,7 @@ import (
 func TestResolve_DockerDesktopProviderIsSelected_ReturnDockerDesktop(t *testing.T) {
 	runner := execx.Runner{}
 
-	for _, providerName := range []string{config.DockerDesktopProvider, "Docker-Desktop"} {
+	for _, providerName := range []string{config.ProviderDockerDesktop, "Docker-Desktop"} {
 		cfg := config.Config{
 			LocalClusterProvider: providerName,
 			DockerDesktopNode:    "custom-node",

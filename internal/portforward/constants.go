@@ -3,25 +3,25 @@ package portforward
 import "time"
 
 const (
-	keycloakService = "keycloak-http"
-	forgejoService  = "forgejo-http"
+	serviceKeycloak = "keycloak-http"
+	serviceForgejo  = "forgejo-http"
 
-	keycloakPort = "9001"
-	forgejoPort  = "9002"
+	portKeycloak = "9001"
+	portForgejo  = "9002"
 
-	defaultHost = "localhost"
+	hostDefault = "localhost"
 
-	logFileMode = 0600
+	modeLogFile = 0600
 
 	optionFullCommand = "-f"
 )
 
 const (
-	portCheckTimeout    = 700 * time.Millisecond
-	portBindTimeout     = 500 * time.Millisecond
-	healthCheckTimeout  = 2 * time.Second
-	startupWait         = 2 * time.Second
-	watchInterval       = 10 * time.Second
-	logRotationInterval = time.Hour
-	oldLogRetention     = 2 * time.Hour
+	timeoutPortCheck    = 700 * time.Millisecond
+	timeoutPortBind     = 500 * time.Millisecond
+	timeoutHealthCheck  = 2 * time.Second
+	waitStartup         = 2 * time.Second
+	intervalWatch       = 10 * time.Second
+	intervalLogRotation = time.Hour
+	retentionOldLog     = 2 * time.Hour
 )

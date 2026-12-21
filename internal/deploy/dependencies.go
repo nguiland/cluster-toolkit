@@ -21,7 +21,7 @@ func (o Orchestrator) waitSharedDependencies(ctx context.Context, bootstrapNames
 	}
 
 	for _, ref := range references {
-		if err := o.wait(ctx, ref, resource.ConditionExists, dependencyWaitTimeout); err != nil {
+		if err := o.wait(ctx, ref, resource.ConditionExists, timeoutDependencyWait); err != nil {
 			return err
 		}
 	}
@@ -31,7 +31,7 @@ func (o Orchestrator) waitSharedDependencies(ctx context.Context, bootstrapNames
 
 func (o Orchestrator) ensureRepo(ctx context.Context, bootstrapNamespace, repo string) error {
 	ref := resource.NewReference(bootstrapNamespace, repo, resource.TypeGitRepository)
-	return o.Flux.Ensure(ctx, ref, dependencyWaitTimeout, false)
+	return o.Flux.Ensure(ctx, ref, timeoutDependencyWait, false)
 }
 
 func (o Orchestrator) runPipelineBatch(ctx context.Context, batch pipelineBatch) error {

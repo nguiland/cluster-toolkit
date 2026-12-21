@@ -42,7 +42,7 @@ func (c Client) Reconcile(ctx context.Context, ref resource.Reference) error {
 		kubectl.OptionNamespace,
 		ref.Namespace,
 		"--type",
-		mergePatchType,
+		typeMergePatch,
 		"-p",
 		patch,
 	)

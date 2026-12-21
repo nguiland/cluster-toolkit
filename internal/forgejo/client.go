@@ -28,12 +28,12 @@ func (c Client) value(ctx context.Context, namespace, key string) (string, error
 }
 
 func (c Client) APIURL(ctx context.Context, namespace string) (string, error) {
-	scheme, err := c.value(ctx, namespace, forgejoSchemeKey)
+	scheme, err := c.value(ctx, namespace, keyForgejoScheme)
 	if err != nil {
 		return "", err
 	}
 
-	host, err := c.value(ctx, namespace, forgejoHostKey)
+	host, err := c.value(ctx, namespace, keyForgejoHost)
 	if err != nil {
 		return "", err
 	}
@@ -46,12 +46,12 @@ func (c Client) APIURL(ctx context.Context, namespace string) (string, error) {
 }
 
 func (c Client) RegistryHost(ctx context.Context, namespace string) (string, error) {
-	host, err := c.value(ctx, namespace, imageRegistryHostKey)
+	host, err := c.value(ctx, namespace, keyImageRegistryHost)
 	if err != nil {
 		return "", err
 	}
 
-	port, err := c.value(ctx, namespace, imageRegistryPortKey)
+	port, err := c.value(ctx, namespace, keyImageRegistryPort)
 	if err != nil {
 		return "", err
 	}

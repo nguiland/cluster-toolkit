@@ -8,7 +8,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/infra"
 )
 
-const DockerDesktopProvider = "docker-desktop"
+const ProviderDockerDesktop = "docker-desktop"
 
 type Config struct {
 	BootstrapNamespace   string
@@ -24,7 +24,7 @@ type Config struct {
 func Load() Config {
 	return Config{
 		BootstrapNamespace:   get(EnvBootstrapNamespace, infra.NamespacePlatform),
-		LocalClusterProvider: get(EnvLocalClusterProvider, DockerDesktopProvider),
+		LocalClusterProvider: get(EnvLocalClusterProvider, ProviderDockerDesktop),
 		PortForwardHost:      get(EnvPortForwardHost, "localhost"),
 		PortForwardSetting:   get(EnvEnablePortForward, ""),
 		PortForwardLogFile:   filepath.Clean(get(EnvPortForwardLogFile, "port-forward.log")),

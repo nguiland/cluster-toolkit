@@ -12,7 +12,7 @@ func (m Manager) Watch(ctx context.Context, cfg config.Config, namespace, host s
 	if err := checkRequirements(false); err != nil {
 		return err
 	}
-	ticker := time.NewTicker(watchInterval)
+	ticker := time.NewTicker(intervalWatch)
 	defer ticker.Stop()
 
 	last := time.Now()
@@ -25,7 +25,7 @@ func (m Manager) Watch(ctx context.Context, cfg config.Config, namespace, host s
 			return ctx.Err()
 
 		case now := <-ticker.C:
-			if now.Sub(last) >= logRotationInterval {
+			if now.Sub(last) >= intervalLogRotation {
 				rotateWatchLog(cfg.PortForwardLogFile)
 				last = now
 			}
