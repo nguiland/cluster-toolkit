@@ -11,39 +11,39 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 )
 
-func (a App) cleanupDeployment(state *deploymentState) error {
+func (o Orchestrator) cleanupDeployment(state *deploymentState) error {
 	background := context.Background()
 	var result error
 	for _, ref := range state.dependents.Plan.Ordered() {
-		result = errors.Join(result, a.Flux.ResumeDependents(background, &state.dependents, []resource.Reference{ref}))
+		result = errors.Join(result, o.Flux.ResumeDependents(background, &state.dependents, []resource.Reference{ref}))
 	}
-	a.Forgejo.Cleanup(background, state.bootstrapNamespace)
+	o.Forgejo.Cleanup(background, state.bootstrapNamespace)
 	return result
 }
 
-func (a App) prepareForgejo(ctx context.Context, environment string, state deploymentState) error {
+func (o Orchestrator) prepareForgejo(ctx context.Context, environment string, state deploymentState) error {
 	release := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejo, resource.TypeHelmRelease)
 	bootstrap := resource.NewReference(state.namespace, infra.KustomizationForgejoReleases, resource.TypeKustomization)
-	if err := a.Flux.WaitDependencies(ctx, release, bootstrap, deploymentWaitTimeout); err != nil {
+	if err := o.Flux.WaitDependencies(ctx, release, bootstrap, deploymentWaitTimeout); err != nil {
 		return err
 	}
 
 	ref := resource.NewReference(state.namespace, infra.KustomizationPostgres, resource.TypeKustomization)
-	if err := a.Flux.Ensure(ctx, ref, dependencyWaitTimeout, true); err != nil {
+	if err := o.Flux.Ensure(ctx, ref, dependencyWaitTimeout, true); err != nil {
 		return err
 	}
 
 	ref = resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejo, resource.TypeHelmRelease)
-	if err := a.Flux.Ensure(ctx, ref, deploymentWaitTimeout, false); err != nil {
+	if err := o.Flux.Ensure(ctx, ref, deploymentWaitTimeout, false); err != nil {
 		return err
 	}
 
-	apiURL, err := a.Forgejo.APIURL(ctx, state.namespace)
+	apiURL, err := o.Forgejo.APIURL(ctx, state.namespace)
 	if err != nil {
 		return err
 	}
 
-	if err = a.Forgejo.EnsureOrganization(
+	if err = o.Forgejo.EnsureOrganization(
 		ctx,
 		state.namespace,
 		state.bootstrapNamespace,
@@ -53,21 +53,21 @@ func (a App) prepareForgejo(ctx context.Context, environment string, state deplo
 		return err
 	}
 
-	if err = a.Forgejo.EnsureBootstrapCredentials(ctx, state.namespace, state.bootstrapNamespace); err != nil {
+	if err = o.Forgejo.EnsureBootstrapCredentials(ctx, state.namespace, state.bootstrapNamespace); err != nil {
 		return err
 	}
 
-	if err = a.configureRegistryAuth(ctx, environment); err != nil {
+	if err = o.configureRegistryAuth(ctx, environment); err != nil {
 		return err
 	}
 
 	ref = resource.NewReference(state.namespace, infra.KustomizationTektonCatalog, resource.TypeKustomization)
-	if err = a.Flux.Ensure(ctx, ref, deploymentWaitTimeout, true); err != nil {
+	if err = o.Flux.Ensure(ctx, ref, deploymentWaitTimeout, true); err != nil {
 		return err
 	}
 
 	ref = resource.NewReference(state.bootstrapNamespace, infra.HelmRepositoryOciRegistry, resource.TypeHelmRepository)
-	if err = a.wait(ctx, ref, resource.ConditionExists, dependencyWaitTimeout); err != nil {
+	if err = o.wait(ctx, ref, resource.ConditionExists, dependencyWaitTimeout); err != nil {
 		return err
 	}
 
@@ -77,7 +77,7 @@ func (a App) prepareForgejo(ctx context.Context, environment string, state deplo
 	}
 
 	for _, pipelineRef := range pipelineReferences {
-		if err = a.wait(ctx, pipelineRef, resource.ConditionExists, deploymentWaitTimeout); err != nil {
+		if err = o.wait(ctx, pipelineRef, resource.ConditionExists, deploymentWaitTimeout); err != nil {
 			return err
 		}
 	}
@@ -85,7 +85,7 @@ func (a App) prepareForgejo(ctx context.Context, environment string, state deplo
 	return nil
 }
 
-func (a App) publishRegistryProvisioner(ctx context.Context, state *deploymentState) error {
+func (o Orchestrator) publishRegistryProvisioner(ctx context.Context, state *deploymentState) error {
 	provisioner := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejoRegistryProvisioner, resource.TypeHelmRelease)
 	through := state.dependents.Plan.Through(provisioner)
 	for _, ref := range through {
@@ -93,7 +93,7 @@ func (a App) publishRegistryProvisioner(ctx context.Context, state *deploymentSt
 			return fmt.Errorf("Cannot prepare registry provisioner: %s was already suspended", ref)
 		}
 	}
-	if err := a.pair(ctx, pipelinePair{
+	if err := o.pair(ctx, pipelinePair{
 		namespace:                 state.namespace,
 		bootstrapNamespace:        state.bootstrapNamespace,
 		organization:              platformOrganization,
@@ -105,29 +105,29 @@ func (a App) publishRegistryProvisioner(ctx context.Context, state *deploymentSt
 		return err
 	}
 
-	if err := a.Flux.ResumeDependents(ctx, &state.dependents, through); err != nil {
+	if err := o.Flux.ResumeDependents(ctx, &state.dependents, through); err != nil {
 		return err
 	}
 
 	ref := provisioner
-	if err := a.Flux.Ensure(ctx, ref, deploymentWaitTimeout, false); err != nil {
+	if err := o.Flux.Ensure(ctx, ref, deploymentWaitTimeout, false); err != nil {
 		return err
 	}
 
 	ref = resource.NewReference(state.bootstrapNamespace, infra.ResourceRegistryCredentials, resource.TypeForgejoRegistryCredentials)
-	if err := a.wait(ctx, ref, resource.ConditionReady, dependencyWaitTimeout); err != nil {
+	if err := o.wait(ctx, ref, resource.ConditionReady, dependencyWaitTimeout); err != nil {
 		return err
 	}
 
-	return a.verifyHandoff(ctx, state.bootstrapNamespace)
+	return o.verifyHandoff(ctx, state.bootstrapNamespace)
 }
 
-func (a App) publishGitEventListener(ctx context.Context, state *deploymentState) error {
+func (o Orchestrator) publishGitEventListener(ctx context.Context, state *deploymentState) error {
 	listener := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseGitEventListener, resource.TypeHelmRelease)
 	if state.dependents.PreviouslySuspended(listener) {
 		return fmt.Errorf("Cannot prepare git event listener: %s was already suspended", listener)
 	}
-	if err := a.pair(ctx, pipelinePair{
+	if err := o.pair(ctx, pipelinePair{
 		namespace:                 state.namespace,
 		bootstrapNamespace:        state.bootstrapNamespace,
 		organization:              platformOrganization,
@@ -141,31 +141,31 @@ func (a App) publishGitEventListener(ctx context.Context, state *deploymentState
 
 	if _, err := kubectl.Get(
 		ctx,
-		a.Runner, resource.TypeHelmRelease, infra.HelmReleaseGitEventListener,
+		o.Runner, resource.TypeHelmRelease, infra.HelmReleaseGitEventListener,
 		kubectl.OptionNamespace, state.bootstrapNamespace,
 	); err == nil {
 		chart := state.bootstrapNamespace + "-" + infra.HelmReleaseGitEventListener
 		ref := resource.NewReference(state.bootstrapNamespace, chart, resource.TypeHelmChart)
-		if err = a.wait(ctx, ref, resource.ConditionExists, chartWaitTimeout); err != nil {
+		if err = o.wait(ctx, ref, resource.ConditionExists, chartWaitTimeout); err != nil {
 			return err
 		}
 
-		if err = a.Flux.Reconcile(ctx, ref); err != nil {
+		if err = o.Flux.Reconcile(ctx, ref); err != nil {
 			return err
 		}
 	}
 
-	if err := a.Flux.ResumeDependents(ctx, &state.dependents, state.dependents.Plan.Ordered()); err != nil {
+	if err := o.Flux.ResumeDependents(ctx, &state.dependents, state.dependents.Plan.Ordered()); err != nil {
 		return err
 	}
 
-	return a.Flux.Ensure(ctx, listener, deploymentWaitTimeout, true)
+	return o.Flux.Ensure(ctx, listener, deploymentWaitTimeout, true)
 }
 
-func (a App) verifyHandoff(ctx context.Context, namespace string) error {
+func (o Orchestrator) verifyHandoff(ctx context.Context, namespace string) error {
 	raw, err := kubectl.Get(
 		ctx,
-		a.Runner, resource.TypeSecret, infra.SecretForgejoDockerConfig,
+		o.Runner, resource.TypeSecret, infra.SecretForgejoDockerConfig,
 		kubectl.OptionNamespace, namespace, kubectl.OptionOutput, kubectl.OutputJSON,
 	)
 	if err != nil {

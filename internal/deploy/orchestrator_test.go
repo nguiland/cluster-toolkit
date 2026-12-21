@@ -34,8 +34,8 @@ func TestDeploy_RequiredValuesAreEmptyOrWhitespace_ReturnErrorBeforePreparingEnv
 	cancel()
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			app := App{cfg: config.Config{BootstrapNamespace: tt.bootstrap}}
-			err := app.Deploy(ctx, tt.environment, tt.namespace)
+			orchestrator := Orchestrator{cfg: config.Config{BootstrapNamespace: tt.bootstrap}}
+			err := orchestrator.Deploy(ctx, tt.environment, tt.namespace)
 			if err == nil || err.Error() != tt.want {
 				t.Fatalf("Deploy() error = %v, want %q", err, tt.want)
 			}
@@ -46,8 +46,8 @@ func TestDeploy_RequiredValuesAreEmptyOrWhitespace_ReturnErrorBeforePreparingEnv
 func TestPrepareEnvironment_LocalProviderIsUnsupported_ReturnErrorBeforeWaitingForNamespace(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	app := App{cfg: config.Config{LocalClusterProvider: "kind"}}
-	err := app.prepareEnvironment(ctx, "local", "local")
+	orchestrator := Orchestrator{cfg: config.Config{LocalClusterProvider: "kind"}}
+	err := orchestrator.prepareEnvironment(ctx, "local", "local")
 	if err == nil || !strings.Contains(err.Error(), "Unsupported local cluster provider") {
 		t.Fatalf("prepareEnvironment() error = %v, want unsupported provider error", err)
 	}
@@ -58,13 +58,13 @@ func TestConfigureProvider_LocalProviderIsUnsupported_ReturnError(t *testing.T) 
 
 	for _, provider := range tests {
 		t.Run(provider, func(t *testing.T) {
-			app := App{
+			orchestrator := Orchestrator{
 				cfg: config.Config{
 					LocalClusterProvider: provider,
 				},
 			}
 
-			if err := app.configureProvider(context.Background(), "local"); err == nil {
+			if err := orchestrator.configureProvider(context.Background(), "local"); err == nil {
 				t.Fatal("configureProvider() returned nil, want error")
 			}
 		})
@@ -72,13 +72,13 @@ func TestConfigureProvider_LocalProviderIsUnsupported_ReturnError(t *testing.T) 
 }
 
 func TestConfigureProvider_EnvironmentIsNonLocal_DoNotReturnError(t *testing.T) {
-	app := App{
+	orchestrator := Orchestrator{
 		cfg: config.Config{
 			LocalClusterProvider: "kind",
 		},
 	}
 
-	if err := app.configureProvider(context.Background(), "prod"); err != nil {
+	if err := orchestrator.configureProvider(context.Background(), "prod"); err != nil {
 		t.Fatalf("configureProvider() returned error %v, want nil", err)
 	}
 }
@@ -88,13 +88,13 @@ func TestConfigureRegistryAuth_LocalProviderIsUnsupported_ReturnError(t *testing
 
 	for _, provider := range tests {
 		t.Run(provider, func(t *testing.T) {
-			app := App{
+			orchestrator := Orchestrator{
 				cfg: config.Config{
 					LocalClusterProvider: provider,
 				},
 			}
 
-			if err := app.configureRegistryAuth(context.Background(), "local"); err == nil {
+			if err := orchestrator.configureRegistryAuth(context.Background(), "local"); err == nil {
 				t.Fatal("configureRegistryAuth() returned nil, want error")
 			}
 		})
@@ -102,13 +102,13 @@ func TestConfigureRegistryAuth_LocalProviderIsUnsupported_ReturnError(t *testing
 }
 
 func TestConfigureRegistryAuth_EnvironmentIsNonLocal_DoNotReturnError(t *testing.T) {
-	app := App{
+	orchestrator := Orchestrator{
 		cfg: config.Config{
 			LocalClusterProvider: "kind",
 		},
 	}
 
-	if err := app.configureRegistryAuth(context.Background(), "prod"); err != nil {
+	if err := orchestrator.configureRegistryAuth(context.Background(), "prod"); err != nil {
 		t.Fatalf("configureRegistryAuth() returned error %v, want nil", err)
 	}
 }
@@ -161,12 +161,12 @@ esac
 		t.Fatal(err)
 	}
 	runner := execx.Runner{Kubectl: path}
-	app := App{Flux: flux.New(runner)}
-	app.Forgejo.Runner = runner
+	orchestrator := Orchestrator{Flux: flux.New(runner)}
+	orchestrator.Forgejo.Runner = runner
 	state := deploymentState{namespace: "local", bootstrapNamespace: "platform"}
 	target := resource.NewReference("platform", infra.HelmReleaseForgejo, resource.TypeHelmRelease)
 	var err error
-	state.dependents, err = app.Flux.SuspendDependents(context.Background(), target, state.namespace, state.bootstrapNamespace)
+	state.dependents, err = orchestrator.Flux.SuspendDependents(context.Background(), target, state.namespace, state.bootstrapNamespace)
 	if err == nil {
 		t.Fatal("expected suspension failure")
 	}
@@ -177,13 +177,13 @@ esac
 	if err := os.WriteFile(fail, nil, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := app.cleanupDeployment(&state); err == nil || !strings.Contains(err.Error(), "suspension") {
+	if err := orchestrator.cleanupDeployment(&state); err == nil || !strings.Contains(err.Error(), "suspension") {
 		t.Fatalf("cleanup error = %v, want restoration error", err)
 	}
 	if err := os.Remove(fail); err != nil {
 		t.Fatal(err)
 	}
-	if err := app.cleanupDeployment(&state); err != nil {
+	if err := orchestrator.cleanupDeployment(&state); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "b-suspended")); !os.IsNotExist(err) {
@@ -223,11 +223,11 @@ esac
 	if err := os.WriteFile(path, []byte(script), 0755); err != nil {
 		t.Fatal(err)
 	}
-	app := App{Flux: flux.New(execx.Runner{Kubectl: path})}
+	orchestrator := Orchestrator{Flux: flux.New(execx.Runner{Kubectl: path})}
 	state := deploymentState{namespace: "local", bootstrapNamespace: "platform"}
 	target := resource.NewReference("platform", "warehouse", resource.TypeHelmRelease)
 	var err error
-	state.dependents, err = app.Flux.SuspendDependents(context.Background(), target, state.namespace, state.bootstrapNamespace)
+	state.dependents, err = orchestrator.Flux.SuspendDependents(context.Background(), target, state.namespace, state.bootstrapNamespace)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -279,12 +279,12 @@ esac
 		t.Fatal(err)
 	}
 	runner := execx.Runner{Kubectl: path}
-	app := App{Flux: flux.New(runner)}
-	app.Forgejo.Runner = runner
+	orchestrator := Orchestrator{Flux: flux.New(runner)}
+	orchestrator.Forgejo.Runner = runner
 	state := deploymentState{namespace: "local", bootstrapNamespace: "platform"}
 	target := resource.NewReference("platform", "root", resource.TypeKustomization)
 	var err error
-	state.dependents, err = app.Flux.SuspendDependents(context.Background(), target, state.namespace, state.bootstrapNamespace)
+	state.dependents, err = orchestrator.Flux.SuspendDependents(context.Background(), target, state.namespace, state.bootstrapNamespace)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -293,10 +293,10 @@ esac
 		t.Fatal("previously suspended kustomization was not recorded")
 	}
 	a := resource.NewReference("platform", "a", resource.TypeKustomization)
-	if err := app.Flux.ResumeDependents(context.Background(), &state.dependents, state.dependents.Plan.Through(a)); err != nil {
+	if err := orchestrator.Flux.ResumeDependents(context.Background(), &state.dependents, state.dependents.Plan.Through(a)); err != nil {
 		t.Fatal(err)
 	}
-	if err := app.cleanupDeployment(&state); err != nil {
+	if err := orchestrator.cleanupDeployment(&state); err != nil {
 		t.Fatal(err)
 	}
 	changes, err := os.ReadFile(filepath.Join(dir, "changes"))

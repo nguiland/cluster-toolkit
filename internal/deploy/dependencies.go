@@ -12,7 +12,7 @@ import (
 
 // waitSharedDependencies verifies prerequisites shared by both publication pairs.
 // It is deliberately called once per deployment, not once per image/chart task.
-func (a App) waitSharedDependencies(ctx context.Context, bootstrapNamespace string) error {
+func (o Orchestrator) waitSharedDependencies(ctx context.Context, bootstrapNamespace string) error {
 	references := []resource.Reference{
 		resource.NewReference(bootstrapNamespace, infra.SecretForgejoDockerConfig, resource.TypeSecret),
 		resource.NewReference(bootstrapNamespace, infra.SecretSshCredentials, resource.TypeSecret),
@@ -20,7 +20,7 @@ func (a App) waitSharedDependencies(ctx context.Context, bootstrapNamespace stri
 	}
 
 	for _, ref := range references {
-		if err := a.wait(ctx, ref, resource.ConditionExists, dependencyWaitTimeout); err != nil {
+		if err := o.wait(ctx, ref, resource.ConditionExists, dependencyWaitTimeout); err != nil {
 			return err
 		}
 	}
@@ -28,12 +28,12 @@ func (a App) waitSharedDependencies(ctx context.Context, bootstrapNamespace stri
 	return nil
 }
 
-func (a App) ensureRepo(ctx context.Context, bootstrapNamespace, repo string) error {
+func (o Orchestrator) ensureRepo(ctx context.Context, bootstrapNamespace, repo string) error {
 	ref := resource.NewReference(bootstrapNamespace, repo, resource.TypeGitRepository)
-	return a.Flux.Ensure(ctx, ref, dependencyWaitTimeout, false)
+	return o.Flux.Ensure(ctx, ref, dependencyWaitTimeout, false)
 }
 
-func (a App) pair(ctx context.Context, pair pipelinePair) error {
+func (o Orchestrator) pair(ctx context.Context, pair pipelinePair) error {
 	repositories := []string{
 		pair.imageRepository,
 		pair.chartRepository,
@@ -46,7 +46,7 @@ func (a App) pair(ctx context.Context, pair pipelinePair) error {
 		wg.Add(1)
 		go func(repo string) {
 			defer wg.Done()
-			errs <- a.ensureRepo(ctx, pair.bootstrapNamespace, repo)
+			errs <- o.ensureRepo(ctx, pair.bootstrapNamespace, repo)
 		}(repo)
 	}
 
@@ -59,7 +59,7 @@ func (a App) pair(ctx context.Context, pair pipelinePair) error {
 		}
 	}
 
-	return a.Pipelines.RunMany(ctx, []pipeline.Request{
+	return o.Pipelines.RunMany(ctx, []pipeline.Request{
 		{
 			Namespace:            pair.namespace,
 			BootstrapNamespace:   pair.bootstrapNamespace,
