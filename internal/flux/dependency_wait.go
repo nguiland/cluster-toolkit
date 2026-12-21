@@ -48,7 +48,7 @@ type dependencyState struct {
 // existence; other resources must be ready.
 func (c Client) WaitDependencies(
 	ctx context.Context,
-	release, bootstrap resource.Reference,
+	target, bootstrap resource.Reference,
 	timeout string,
 ) error {
 	duration, err := time.ParseDuration(timeout)
@@ -58,7 +58,7 @@ func (c Client) WaitDependencies(
 	ctx, cancel := context.WithTimeout(ctx, duration)
 	defer cancel()
 
-	result, err := c.discoverDependencyGraph(ctx, release, bootstrap, timeout)
+	result, err := c.discoverDependencyGraph(ctx, target, bootstrap, timeout)
 	if err != nil {
 		return err
 	}
@@ -77,32 +77,32 @@ type dependencyDiscoveryResult struct {
 
 func (c Client) discoverDependencyGraph(
 	ctx context.Context,
-	release, bootstrap resource.Reference,
+	target, bootstrap resource.Reference,
 	timeout string,
 ) (dependencyDiscoveryResult, error) {
 	var result dependencyDiscoveryResult
-	releaseName := release.String()
-	taskName := "dependencies/" + releaseName
+	targetName := target.String()
+	taskName := "dependencies/" + targetName
 	var missing string
 	err := waiter.PollCondition(
 		ctx,
 		taskName,
-		"Discovering dependencies for "+releaseName,
+		"Discovering dependencies for "+targetName,
 		"discovering Flux dependencies",
 		timeout,
 		defaultPollInterval,
 		func(ctx context.Context) (bool, error) {
 			var complete bool
 			var err error
-			result, complete, err = c.discoverDependencySnapshot(ctx, release, bootstrap)
+			result, complete, err = c.discoverDependencySnapshot(ctx, target, bootstrap)
 			if err == nil {
-				missing = reportMissingResources(ctx, taskName, release, result.missing, missing)
+				missing = reportMissingResources(ctx, taskName, target, result.missing, missing)
 			}
 			return complete, err
 		},
 	)
 	if err != nil {
-		return dependencyDiscoveryResult{}, dependencyDiscoveryError(release, result.missing, err)
+		return dependencyDiscoveryResult{}, dependencyDiscoveryError(target, result.missing, err)
 	}
 	return result, nil
 }
@@ -110,7 +110,7 @@ func (c Client) discoverDependencyGraph(
 func reportMissingResources(
 	ctx context.Context,
 	taskName string,
-	release resource.Reference,
+	target resource.Reference,
 	refs []resource.Reference,
 	previous string,
 ) string {
@@ -125,11 +125,11 @@ func reportMissingResources(
 	}
 
 	detail := "discovering Flux dependencies"
-	target := fmt.Sprintf("%s/%s in namespace %s", release.Type, release.Name, release.Namespace)
-	message := "No currently discovered resources are missing for " + target
+	targetDescription := fmt.Sprintf("%s/%s in namespace %s", target.Type, target.Name, target.Namespace)
+	message := "No currently discovered resources are missing for " + targetDescription
 	if missing != "" {
 		detail = "waiting for missing resources: " + missing
-		message = "Missing resources while discovering dependencies for " + target + ": " + missing
+		message = "Missing resources while discovering dependencies for " + targetDescription + ": " + missing
 	}
 	if monitor := waiter.MonitorFromContext(ctx); monitor != nil {
 		monitor.Update(taskName, detail)
@@ -140,10 +140,10 @@ func reportMissingResources(
 
 func (c Client) discoverDependencySnapshot(
 	ctx context.Context,
-	release, bootstrap resource.Reference,
+	target, bootstrap resource.Reference,
 ) (dependencyDiscoveryResult, bool, error) {
 	var result dependencyDiscoveryResult
-	owner, err := c.releaseOwner(ctx, release, bootstrap)
+	owner, err := c.targetOwner(ctx, target, bootstrap)
 	if err != nil {
 		return result, false, err
 	}
@@ -151,11 +151,11 @@ func (c Client) discoverDependencySnapshot(
 	read := func(ctx context.Context, ref resource.Reference) ([]byte, bool, error) {
 		return c.readDependencyWithSnapshot(ctx, ref, result.snapshots)
 	}
-	result.graph, result.missing, err = discoverDependencies(ctx, []resource.Reference{owner, release}, read)
+	result.graph, result.missing, err = discoverDependencies(ctx, []resource.Reference{owner, target}, read)
 	if err != nil || len(result.missing) > 0 {
 		return result, false, err
 	}
-	currentOwner, err := c.releaseOwner(ctx, release, bootstrap)
+	currentOwner, err := c.targetOwner(ctx, target, bootstrap)
 	if err != nil {
 		return result, false, err
 	}
@@ -179,9 +179,9 @@ func (c Client) readDependencyWithSnapshot(
 	return raw, true, nil
 }
 
-func dependencyDiscoveryError(release resource.Reference, missing []resource.Reference, err error) error {
+func dependencyDiscoveryError(target resource.Reference, missing []resource.Reference, err error) error {
 	if len(missing) == 0 {
-		return fmt.Errorf("Unable to discover dependencies for %s: %w", release, err)
+		return fmt.Errorf("Unable to discover dependencies for %s: %w", target, err)
 	}
 	var names []string
 	for _, ref := range missing {
@@ -236,23 +236,23 @@ func (c Client) verifyDependency(
 	return nil
 }
 
-func (c Client) releaseOwner(
+func (c Client) targetOwner(
 	ctx context.Context,
-	release, bootstrap resource.Reference,
+	target, bootstrap resource.Reference,
 ) (resource.Reference, error) {
-	raw, found, err := c.readDependency(ctx, release)
+	raw, found, err := c.readDependency(ctx, target)
 	if err != nil {
-		return resource.Reference{}, fmt.Errorf("Unable to read %s: %w", release, err)
+		return resource.Reference{}, fmt.Errorf("Unable to read %s: %w", target, err)
 	}
 	if !found {
 		return bootstrap, nil
 	}
-	owner, found, err := managingKustomization(release, raw)
+	owner, found, err := managingKustomization(target, raw)
 	if err != nil {
 		return resource.Reference{}, err
 	}
 	if !found {
-		return resource.Reference{}, fmt.Errorf("Cannot determine the Flux Kustomization managing %s", release)
+		return resource.Reference{}, fmt.Errorf("Cannot determine the Flux Kustomization managing %s", target)
 	}
 	return owner, nil
 }
