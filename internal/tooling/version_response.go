@@ -1,13 +1,11 @@
 package tooling
 
-type gitVersionInfo struct {
-	GitVersion string `json:"gitVersion"`
-}
+import "k8s.io/apimachinery/pkg/version"
 
 type serverVersionResponse struct {
-	ServerVersion gitVersionInfo `json:"serverVersion"`
+	ServerVersion version.Info `json:"serverVersion"`
 }
 
 type clientVersionResponse struct {
-	ClientVersion gitVersionInfo `json:"clientVersion"`
+	ClientVersion version.Info `json:"clientVersion"`
 }

@@ -53,6 +53,47 @@ func TestVersionChecks_CommandFails_ReturnError(t *testing.T) {
 	}
 }
 
+func TestVersionChecks_KubectlVersionResponsesContainFullInfo_ParseClientAndServerVersions(t *testing.T) {
+	requireShell(t)
+	script := `#!/bin/sh
+printf '%s' "$TEST_VERSION_RESPONSE"
+`
+	path := writeExecutable(t, t.TempDir(), "kubectl", script)
+	t.Setenv("TEST_VERSION_RESPONSE", `{"clientVersion":{"major":"1","minor":"37","gitVersion":"v1.37.2","gitCommit":"abc","platform":"linux/amd64"},"serverVersion":{"major":"1","minor":"38","gitVersion":"v1.38.1","gitCommit":"def","platform":"linux/amd64"}}`)
+
+	client, err := toolVersion(context.Background(), toolname.Kubectl, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if client.Major() != 1 || client.Minor() != 37 || client.Patch() != 2 {
+		t.Fatalf("client version = %s, want v1.37.2", client)
+	}
+
+	server, err := kubernetesVersion(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if server.Major() != 1 || server.Minor() != 38 || server.Patch() != 1 {
+		t.Fatalf("server version = %s, want v1.38.1", server)
+	}
+}
+
+func TestVersionChecks_KubectlVersionInfoContainsInvalidField_ReturnDecodeError(t *testing.T) {
+	requireShell(t)
+	script := `#!/bin/sh
+printf '%s' "$TEST_VERSION_RESPONSE"
+`
+	path := writeExecutable(t, t.TempDir(), "kubectl", script)
+	t.Setenv("TEST_VERSION_RESPONSE", `{"clientVersion":{"major":1,"gitVersion":"v1.37.2"},"serverVersion":{"major":1,"gitVersion":"v1.38.1"}}`)
+
+	if _, err := toolVersion(context.Background(), toolname.Kubectl, path); err == nil || !strings.Contains(err.Error(), "Could not parse kubectl client version response") {
+		t.Fatalf("client error = %v, want decode error", err)
+	}
+	if _, err := kubernetesVersion(context.Background(), path); err == nil || !strings.Contains(err.Error(), "Could not decode Kubernetes server version response") {
+		t.Fatalf("server error = %v, want decode error", err)
+	}
+}
+
 func TestResolve_CompatibleToolIsOnPath_UseInstalledTool(t *testing.T) {
 	requireShell(t)
 	dir := t.TempDir()
