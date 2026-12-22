@@ -32,7 +32,7 @@ func TestWaitDependency_ResourceUsesExistenceOrReadiness_ReportActualCondition(t
 		{"configmap", resource.TypeConfigMap, "configmap/example", "to exist"},
 		{"OCI HelmRepository", resource.TypeHelmRepository, `{"metadata":{"uid":"id","generation":1},"spec":{"type":"oci"}}`, "to exist"},
 		{"HTTP HelmRepository", resource.TypeHelmRepository, `{"metadata":{"uid":"id","generation":1},"spec":{"type":"default"},"status":{"observedGeneration":1,"conditions":[{"type":"Ready","status":"True"}]}}`, "to be ready"},
-		{"HelmRelease", resource.TypeHelmRelease, `{"metadata":{"uid":"id","generation":1},"status":{"observedGeneration":1,"conditions":[{"type":"Ready","status":"True"}]}}`, "to be ready"},
+		{"HelmRelease", resource.TypeHelmRelease, `{"metadata":{"uid":"id","generation":1},"status":{"observedGeneration":1,"conditions":[{"type":"Ready","status":"True","lastTransitionTime":"2026-01-02T03:04:05Z","observedGeneration":1}]}}`, "to be ready"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv("DEPENDENCY_WAIT_RAW", tt.raw)

@@ -297,6 +297,15 @@ func TestDependencyReady_StatusIsStaleOrNotReady_RequireCurrentReadyStatus(t *te
 	}
 }
 
+func TestDependencyReady_ConditionTimestampIsInvalid_ReturnDecodeError(t *testing.T) {
+	ref := resource.NewReference("platform", "forgejo", resource.TypeHelmRelease)
+	raw := `{"metadata":{"generation":1},"status":{"observedGeneration":1,"conditions":[{"type":"Ready","status":"True","lastTransitionTime":"invalid"}]}}`
+	_, err := dependencyReady(ref, []byte(raw))
+	if err == nil || !strings.Contains(err.Error(), "Unable to parse status of "+ref.String()) || !strings.Contains(err.Error(), "invalid") {
+		t.Fatalf("error = %v, want status decoding error", err)
+	}
+}
+
 func TestDependencyReady_RepositoryUsesOCI_UseExistence(t *testing.T) {
 	ref := resource.NewReference("platform", "registry", resource.TypeHelmRepository)
 	got, err := dependencyReady(ref, []byte(`{"spec":{"type":"oci"}}`))

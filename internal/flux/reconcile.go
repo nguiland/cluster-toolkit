@@ -78,8 +78,8 @@ func (c Client) checkReconciliation(ctx context.Context, ref resource.Reference,
 	var object struct {
 		Metadata metav1.ObjectMeta `json:"metadata"`
 		Status   struct {
-			LastHandledReconcileAt string               `json:"lastHandledReconcileAt"`
-			Conditions             []resource.Condition `json:"conditions"`
+			LastHandledReconcileAt string             `json:"lastHandledReconcileAt"`
+			Conditions             []metav1.Condition `json:"conditions"`
 		} `json:"status"`
 	}
 	if err := json.Unmarshal(raw, &object); err != nil {

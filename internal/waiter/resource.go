@@ -11,6 +11,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 var errTerminalFailure = errors.New("Terminal failure")
@@ -51,7 +52,7 @@ func (w ResourceWaiter) Wait(
 
 type resourceStatus struct {
 	Status struct {
-		Conditions []resource.Condition `json:"conditions"`
+		Conditions []metav1.Condition `json:"conditions"`
 
 		ContainerStatuses []struct {
 			State corev1.ContainerState `json:"state"`
@@ -76,7 +77,10 @@ func (w ResourceWaiter) check(
 		return err == nil, nil
 	}
 
-	status, ok := w.getStatus(ctx, ref)
+	status, ok, err := w.getStatus(ctx, ref)
+	if err != nil {
+		return false, err
+	}
 	if !ok {
 		return false, nil
 	}
@@ -91,7 +95,7 @@ func (w ResourceWaiter) check(
 func (w ResourceWaiter) getStatus(
 	ctx context.Context,
 	ref resource.Reference,
-) (resourceStatus, bool) {
+) (resourceStatus, bool, error) {
 	raw, err := kubectl.Get(
 		ctx,
 		w.Runner,
@@ -103,15 +107,15 @@ func (w ResourceWaiter) getStatus(
 		kubectl.OutputJSON,
 	)
 	if err != nil {
-		return resourceStatus{}, false
+		return resourceStatus{}, false, nil
 	}
 
 	var status resourceStatus
 	if err := json.Unmarshal([]byte(raw), &status); err != nil {
-		return resourceStatus{}, false
+		return resourceStatus{}, false, fmt.Errorf("Unable to parse status of %s: %w", ref, err)
 	}
 
-	return status, true
+	return status, true, nil
 }
 
 func checkConditions(
@@ -127,9 +131,9 @@ func checkConditions(
 
 		if condition == resource.ConditionSucceeded && c.Type == conditionSucceeded {
 			switch c.Status {
-			case "True":
+			case metav1.ConditionTrue:
 				return true, nil
-			case "False":
+			case metav1.ConditionFalse:
 				return false, fmt.Errorf(
 					"%w: %s condition Succeeded=False (%s)",
 					errTerminalFailure,
@@ -141,7 +145,7 @@ func checkConditions(
 
 		if condition == resource.ConditionReady &&
 			c.Type == conditionReady &&
-			c.Status == "True" {
+			c.Status == metav1.ConditionTrue {
 			return true, nil
 		}
 	}

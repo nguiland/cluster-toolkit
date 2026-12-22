@@ -37,8 +37,8 @@ type dependencyState struct {
 		Type string `json:"type"`
 	} `json:"spec"`
 	Status struct {
-		ObservedGeneration int64                `json:"observedGeneration"`
-		Conditions         []resource.Condition `json:"conditions"`
+		ObservedGeneration int64              `json:"observedGeneration"`
+		Conditions         []metav1.Condition `json:"conditions"`
 	} `json:"status"`
 }
 
@@ -198,7 +198,7 @@ func (c Client) readDiscoveryDependency(
 		if condition.Type != "Ready" {
 			continue
 		}
-		result.ownerCondition = "Ready=" + condition.Status
+		result.ownerCondition = "Ready=" + string(condition.Status)
 		if condition.Reason != "" {
 			result.ownerCondition += " (" + condition.Reason + ")"
 		}
@@ -403,7 +403,7 @@ func dependencyReady(ref resource.Reference, raw []byte) (bool, error) {
 		if condition.Type != "Ready" {
 			continue
 		}
-		return condition.Status == "True", nil
+		return condition.Status == metav1.ConditionTrue, nil
 	}
 	return false, nil
 }

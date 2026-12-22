@@ -1,12 +1,5 @@
 package resource
 
-type Condition struct {
-	Type    string `json:"type"`
-	Status  string `json:"status"`
-	Reason  string `json:"reason"`
-	Message string `json:"message"`
-}
-
 const (
 	conditionEqual     = "condition="
 	ConditionExists    = "exists"

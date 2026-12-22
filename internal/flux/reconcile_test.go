@@ -95,6 +95,7 @@ func TestWaitReconciliation_RequestIsReplacedOrFails_ReturnError(t *testing.T) {
 		{"replaced", `{"metadata":{"annotations":{"reconcile.fluxcd.io/requestedAt":"other"}}}`, "changed or was removed; retry reconciliation"},
 		{"removed", `{"metadata":{"annotations":{}}}`, "changed or was removed; retry reconciliation"},
 		{"terminal failure", `{"metadata":{"annotations":{"reconcile.fluxcd.io/requestedAt":"request"}},"status":{"lastHandledReconcileAt":"request","conditions":[{"type":"Ready","status":"False","reason":"ArtifactFailed"}]}}`, "ArtifactFailed"},
+		{"invalid timestamp", `{"metadata":{"annotations":{"reconcile.fluxcd.io/requestedAt":"request"}},"status":{"lastHandledReconcileAt":"request","conditions":[{"type":"Ready","status":"True","lastTransitionTime":"invalid"}]}}`, "Unable to parse reconciliation status"},
 		{"invalid status", `{`, "Unable to parse reconciliation status"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
