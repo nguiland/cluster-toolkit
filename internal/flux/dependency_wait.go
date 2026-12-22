@@ -363,8 +363,11 @@ func readSnapshot(ref resource.Reference, raw []byte) (dependencySnapshot, error
 	if object.Metadata.UID == "" || object.Metadata.Generation == 0 {
 		return dependencySnapshot{}, fmt.Errorf("Missing identity or generation for dependency %s", ref)
 	}
-	snapshot := dependencySnapshot{uid: object.Metadata.UID, generation: object.Metadata.Generation}
-	snapshot.existenceOnly = isOCIHelmRepository(ref, object.Spec.Type)
+	snapshot := dependencySnapshot{
+		uid:           object.Metadata.UID,
+		generation:    object.Metadata.Generation,
+		existenceOnly: isOCIHelmRepository(ref, object.Spec.Type),
+	}
 	if ref.Type == resource.TypeHelmRelease {
 		snapshot.ownerName = object.Metadata.Labels[labelKustomizationName]
 		snapshot.ownerNamespace = object.Metadata.Labels[labelKustomizationNamespace]
