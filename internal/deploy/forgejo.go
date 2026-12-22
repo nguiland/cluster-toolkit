@@ -166,7 +166,7 @@ func (o Orchestrator) publishGitEventListener(ctx context.Context, state *deploy
 			return err
 		}
 
-		if err = o.Flux.Reconcile(ctx, ref); err != nil {
+		if err = o.Flux.ReconcileAndWait(ctx, ref, timeoutChartWait); err != nil {
 			return err
 		}
 	}

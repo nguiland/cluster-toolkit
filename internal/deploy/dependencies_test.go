@@ -133,16 +133,22 @@ case "$1/$2" in
         sleep 0.05
       done
     done
-    if [ "$6" = "-o" ]; then
+    stamp=""
+    if [ -f "$BATCH_TEST_DIR/request-$3" ]; then
+      stamp=$(cat "$BATCH_TEST_DIR/request-$3")
       : > "$BATCH_TEST_DIR/ready-$3"
     fi
-    printf '%s\n' '{"status":{"conditions":[{"type":"Ready","status":"True"}]}}'
+    printf '{"metadata":{"generation":1,"annotations":{"reconcile.fluxcd.io/requestedAt":"%s"}},"status":{"observedGeneration":1,"lastHandledReconcileAt":"%s","conditions":[{"type":"Ready","status":"True"}]}}\n' "$stamp" "$stamp"
     ;;
-  patch/gitrepository)
+  annotate/gitrepository)
     if [ "$3" = "$BATCH_TEST_FAIL_REPOSITORY" ]; then
-      echo "repository patch failed" >&2
+      echo "repository annotation failed" >&2
       exit 1
     fi
+    case "$6" in
+      reconcile.fluxcd.io/requestedAt=*) printf '%s' "${6#*=}" > "$BATCH_TEST_DIR/request-$3" ;;
+      *) echo "missing reconciliation annotation: $*" >&2; exit 1 ;;
+    esac
     ;;
   create/-f)
     : > "$BATCH_TEST_DIR/create-attempted"

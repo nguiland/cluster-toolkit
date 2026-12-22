@@ -6,9 +6,9 @@ import (
 	"net"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/nguiland/cluster-toolkit/internal/execx"
+	"github.com/nguiland/cluster-toolkit/internal/flux"
 	"github.com/nguiland/cluster-toolkit/internal/infra"
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/logx"
@@ -194,24 +194,8 @@ func (d DockerDesktop) ensureCoreDNSForward(
 		return err
 	}
 
-	patch := fmt.Sprintf(
-		`{"metadata":{"annotations":{"%s":"%d"}}}`,
-		infra.AnnotationToolkitRequestedAt,
-		time.Now().Unix(),
-	)
-
-	if err := kubectl.PatchQuietStdout(
-		ctx,
-		d.Runner,
-		resource.TypeKustomization,
-		infra.KustomizationCommon,
-		kubectl.OptionNamespace,
-		infra.NamespaceLocal,
-		"--type",
-		"merge",
-		"-p",
-		patch,
-	); err != nil {
+	common := resource.NewReference(infra.NamespaceLocal, infra.KustomizationCommon, resource.TypeKustomization)
+	if err := flux.New(d.Runner).Reconcile(ctx, common); err != nil {
 		return err
 	}
 

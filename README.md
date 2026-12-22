@@ -24,7 +24,9 @@ During deployment, the toolkit discovers Forgejo's declared Flux dependencies fr
 
 Missing resources are retried, cycles in the discovered graph abort deployment, and independent resources are waited for concurrently. Custom `dependsOn.readyExpr` expressions are not supported and cause an error. Flux resources must report `Ready=True` for their current generation, except OCI HelmRepositories, which only need to exist. Secrets and ConfigMaps must exist. Discovery and waits share a 15-minute timeout. A Flux object's identity or generation changing during the wait causes an error; retry deployment.
 
-During discovery, the toolkit reports changes to the list of currently missing resources. Individual readiness waits start once the graph has been discovered.
+During discovery, the toolkit reports changes to the list of currently missing resources and the current Ready condition of the bootstrap or target-owning Kustomization. Individual readiness waits start once the graph has been discovered.
+
+When the toolkit requests a Flux reconciliation and waits for it, it verifies that Flux has handled that request and that the resource is ready for its current generation.
 
 This is a point-in-time check, not a controller for Flux: Flux can reconcile before or during these waits. Preventing premature reconciliation requires appropriate `dependsOn` and health checks in the Flux configuration itself. Cycles involving resources not yet present cannot be detected until those resources exist.
 

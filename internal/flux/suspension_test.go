@@ -58,6 +58,12 @@ case "$1" in
       *) printf 'reconcile\n' >> "$SUSPENSION_TEST_DIR/changes" ;;
     esac
     ;;
+  annotate)
+    case "$*" in
+      *'reconcile.fluxcd.io/requestedAt='*) printf 'reconcile\n' >> "$SUSPENSION_TEST_DIR/changes" ;;
+      *) echo "missing reconciliation annotation: $*" >&2; exit 1 ;;
+    esac
+    ;;
   *) exit 1 ;;
 esac
 `

@@ -152,6 +152,7 @@ case "$1/$2/$3" in
   patch/helmrelease/c)
     : > "$DEPLOY_SUSPENSION_TEST_DIR/c-patched"
     exit 1 ;;
+  annotate/helmrelease/b) ;;
   get/secret/*) exit 1 ;;
   *) echo "unexpected request $*" >&2; exit 1 ;;
 esac
@@ -267,8 +268,12 @@ case "$1/$2/$3" in
       *'"path":"/spec/suspend","value":false'*)
         rm "$DEPLOY_SUSPENSION_TEST_DIR/$3-suspended"
         printf 'resume %s\n' "$3" >> "$DEPLOY_SUSPENSION_TEST_DIR/changes" ;;
-      *'reconcile.toolkit.fluxcd.io/requestedAt'*) ;;
       *) echo "unexpected patch $*" >&2; exit 1 ;;
+    esac ;;
+  annotate/kustomization/a|annotate/kustomization/b)
+    case "$*" in
+      *'reconcile.fluxcd.io/requestedAt='*) ;;
+      *) echo "missing reconciliation annotation: $*" >&2; exit 1 ;;
     esac ;;
   get/secret/*) exit 1 ;;
   *) echo "unexpected request $*" >&2; exit 1 ;;

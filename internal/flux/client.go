@@ -46,9 +46,5 @@ func (c Client) Ensure(ctx context.Context, ref resource.Reference, timeout stri
 		return err
 	}
 
-	if err := c.Reconcile(ctx, ref); err != nil {
-		return err
-	}
-
-	return c.Wait(ctx, ref, timeout)
+	return c.ReconcileAndWait(ctx, ref, timeout)
 }

@@ -70,9 +70,11 @@ func (c Client) WaitDependencies(
 }
 
 type dependencyDiscoveryResult struct {
-	graph     dependencyGraph
-	missing   []resource.Reference
-	snapshots map[resource.Reference]dependencySnapshot
+	graph          dependencyGraph
+	missing        []resource.Reference
+	snapshots      map[resource.Reference]dependencySnapshot
+	owner          resource.Reference
+	ownerCondition string
 }
 
 func (c Client) discoverDependencyGraph(
@@ -84,6 +86,7 @@ func (c Client) discoverDependencyGraph(
 	targetName := target.String()
 	taskName := "dependencies/" + targetName
 	var missing string
+	var ownerProgress string
 	err := waiter.PollCondition(
 		ctx,
 		taskName,
@@ -97,6 +100,7 @@ func (c Client) discoverDependencyGraph(
 			result, complete, err = c.discoverDependencySnapshot(ctx, target, bootstrap)
 			if err == nil {
 				missing = reportMissingResources(ctx, taskName, target, result.missing, missing)
+				ownerProgress = reportDiscoveryOwner(result, ownerProgress)
 			}
 			return complete, err
 		},
@@ -105,6 +109,17 @@ func (c Client) discoverDependencyGraph(
 		return dependencyDiscoveryResult{}, dependencyDiscoveryError(target, result.missing, err)
 	}
 	return result, nil
+}
+
+func reportDiscoveryOwner(result dependencyDiscoveryResult, previous string) string {
+	if len(result.missing) == 0 {
+		return ""
+	}
+	progress := fmt.Sprintf("Discovery context %s | %s", result.owner, result.ownerCondition)
+	if progress != previous {
+		logx.Info(progress)
+	}
+	return progress
 }
 
 func reportMissingResources(
@@ -148,8 +163,10 @@ func (c Client) discoverDependencySnapshot(
 		return result, false, err
 	}
 	result.snapshots = make(map[resource.Reference]dependencySnapshot)
+	result.owner = owner
+	result.ownerCondition = "not found"
 	read := func(ctx context.Context, ref resource.Reference) ([]byte, bool, error) {
-		return c.readDependencyWithSnapshot(ctx, ref, result.snapshots)
+		return c.readDiscoveryDependency(ctx, ref, &result)
 	}
 	result.graph, result.missing, err = discoverDependencies(ctx, []resource.Reference{owner, target}, read)
 	if err != nil || len(result.missing) > 0 {
@@ -160,6 +177,36 @@ func (c Client) discoverDependencySnapshot(
 		return result, false, err
 	}
 	return result, currentOwner == owner, nil
+}
+
+func (c Client) readDiscoveryDependency(
+	ctx context.Context,
+	ref resource.Reference,
+	result *dependencyDiscoveryResult,
+) ([]byte, bool, error) {
+	raw, found, err := c.readDependencyWithSnapshot(ctx, ref, result.snapshots)
+	if err != nil || !found || ref != result.owner {
+		return raw, found, err
+	}
+	var object dependencyState
+	if err := json.Unmarshal(raw, &object); err != nil {
+		return nil, false, fmt.Errorf("Unable to parse status of %s: %w", result.owner, err)
+	}
+	result.ownerCondition = "Ready=Unknown (no Ready condition)"
+	for _, condition := range object.Status.Conditions {
+		if condition.Type != "Ready" {
+			continue
+		}
+		result.ownerCondition = "Ready=" + condition.Status
+		if condition.Reason != "" {
+			result.ownerCondition += " (" + condition.Reason + ")"
+		}
+		if condition.Message != "" {
+			result.ownerCondition += ": " + strings.Join(strings.Fields(condition.Message), " ")
+		}
+		break
+	}
+	return raw, found, nil
 }
 
 func (c Client) readDependencyWithSnapshot(

@@ -431,8 +431,12 @@ func TestWaitDependencies_ReleaseInitiallyDoesNotExist_UseBootstrapAndRetry(t *t
 case "$2/$3" in
   helmrelease/forgejo)
     if [ ! -f "$DEPENDENCY_TEST_DIR/available" ]; then
-      if [ -f "$DEPENDENCY_TEST_DIR/seen" ]; then
+      if [ -f "$DEPENDENCY_TEST_DIR/third-seen" ]; then
         : > "$DEPENDENCY_TEST_DIR/available"
+      elif [ -f "$DEPENDENCY_TEST_DIR/second-seen" ]; then
+        : > "$DEPENDENCY_TEST_DIR/third-seen"
+      elif [ -f "$DEPENDENCY_TEST_DIR/seen" ]; then
+        : > "$DEPENDENCY_TEST_DIR/second-seen"
       else
         : > "$DEPENDENCY_TEST_DIR/seen"
       fi
@@ -446,6 +450,7 @@ case "$2/$3" in
       : > "$DEPENDENCY_TEST_DIR/owner-first"
     elif [ ! -f "$DEPENDENCY_TEST_DIR/owner-second" ]; then
       : > "$DEPENDENCY_TEST_DIR/owner-second"
+      ready=False
     elif [ ! -f "$DEPENDENCY_TEST_DIR/owner-third" ]; then
       : > "$DEPENDENCY_TEST_DIR/owner-third"
     elif [ ! -f "$DEPENDENCY_TEST_DIR/owner-reconciling" ]; then
@@ -454,7 +459,13 @@ case "$2/$3" in
     else
       : > "$DEPENDENCY_TEST_DIR/owner-recovered"
     fi
-    printf '%s\n' '{"metadata":{"uid":"owner","generation":1},"spec":{"sourceRef":{"kind":"GitRepository","name":"source"}},"status":{"observedGeneration":1,"conditions":[{"type":"Ready","status":"'"$ready"'"}]}}'
+    reason=ReconciliationSucceeded
+    message="Reconciliation completed"
+    if [ "$ready" = False ]; then
+      reason=DependencyNotReady
+      message="Waiting for upstream"
+    fi
+    printf '%s\n' '{"metadata":{"uid":"owner","generation":1},"spec":{"sourceRef":{"kind":"GitRepository","name":"source"}},"status":{"observedGeneration":1,"conditions":[{"type":"Ready","status":"'"$ready"'","reason":"'"$reason"'","message":"'"$message"'"}]}}'
     ;;
   gitrepository/source|ocirepository/chart)
     printf '%s\n' '{"metadata":{"uid":"source","generation":1},"status":{"observedGeneration":1,"conditions":[{"type":"Ready","status":"True"}]}}'
@@ -475,6 +486,12 @@ esac
 	if !strings.Contains(logs.String(), "Missing resources while discovering dependencies for helmrelease/forgejo in namespace platform: "+release.String()) ||
 		!strings.Contains(logs.String(), "No currently discovered resources are missing for helmrelease/forgejo in namespace platform") {
 		t.Errorf("missing discovery progress in logs: %s", logs.String())
+	}
+	if !strings.Contains(logs.String(), "Discovery context local/kustomization/forgejo-releases | Ready=True (ReconciliationSucceeded): Reconciliation completed") {
+		t.Errorf("missing Kustomization condition in discovery progress: %s", logs.String())
+	}
+	if !strings.Contains(logs.String(), "Discovery context local/kustomization/forgejo-releases | Ready=False (DependencyNotReady): Waiting for upstream") {
+		t.Errorf("missing updated Kustomization condition in discovery progress: %s", logs.String())
 	}
 	if _, err := os.Stat(filepath.Join(dir, "available")); err != nil {
 		t.Fatalf("release was not retried: %v", err)
