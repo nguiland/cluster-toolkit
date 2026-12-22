@@ -8,6 +8,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/logx"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func (c Client) Cleanup(ctx context.Context, bootstrapNamespace string) {
@@ -25,7 +26,7 @@ func (c Client) Cleanup(ctx context.Context, bootstrapNamespace string) {
 		return
 	}
 
-	var secret resource.MetadataObject
+	var secret metav1.PartialObjectMetadata
 
 	if json.Unmarshal([]byte(raw), &secret) != nil {
 		return
@@ -33,8 +34,8 @@ func (c Client) Cleanup(ctx context.Context, bootstrapNamespace string) {
 
 	managed := false
 
-	for _, owner := range secret.Metadata.OwnerReferences {
-		if owner.Kind == resource.KindForgejoRegistryCredentials &&
+	for _, owner := range secret.OwnerReferences {
+		if owner.Kind == string(resource.KindForgejoRegistryCredentials) &&
 			owner.Name == infra.ResourceRegistryCredentials &&
 			owner.Controller != nil &&
 			*owner.Controller {
@@ -43,7 +44,7 @@ func (c Client) Cleanup(ctx context.Context, bootstrapNamespace string) {
 	}
 
 	if !managed &&
-		secret.Metadata.Annotations[infra.AnnotationBootstrapNamespace] == bootstrapNamespace {
+		secret.Annotations[infra.AnnotationBootstrapNamespace] == bootstrapNamespace {
 		_ = kubectl.DeleteQuietStdout(
 			ctx,
 			c.Runner,

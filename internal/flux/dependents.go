@@ -9,6 +9,7 @@ import (
 	"github.com/fluxcd/pkg/apis/meta"
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 type DependentPlan struct {
@@ -17,7 +18,7 @@ type DependentPlan struct {
 }
 
 type dependentObject struct {
-	Metadata resource.Metadata `json:"metadata"`
+	Metadata metav1.ObjectMeta `json:"metadata"`
 	Spec     struct {
 		DependsOn []meta.DependencyReference `json:"dependsOn"`
 	} `json:"spec"`

@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	"github.com/nguiland/cluster-toolkit/internal/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 type dependencyReader func(context.Context, resource.Reference) ([]byte, bool, error)
@@ -96,12 +97,12 @@ func (d *dependencyDiscovery) addOwnerPrerequisites(
 }
 
 func managingKustomization(ref resource.Reference, raw []byte) (resource.Reference, bool, error) {
-	var object resource.MetadataObject
+	var object metav1.PartialObjectMetadata
 	if err := json.Unmarshal(raw, &object); err != nil {
 		return resource.Reference{}, false, fmt.Errorf("Unable to parse %s: %w", ref, err)
 	}
-	name := object.Metadata.Labels[labelKustomizationName]
-	namespace := object.Metadata.Labels[labelKustomizationNamespace]
+	name := object.Labels[labelKustomizationName]
+	namespace := object.Labels[labelKustomizationNamespace]
 	if name == "" && namespace == "" {
 		return resource.Reference{}, false, nil
 	}

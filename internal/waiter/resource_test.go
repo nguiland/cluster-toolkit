@@ -32,3 +32,28 @@ func TestCheckConditions_StatusContainsConditions_InterpretReadyAndFailure(t *te
 		})
 	}
 }
+
+func TestCheckContainerStatuses_ContainerStatesVary_ReportTerminalWaitingReasons(t *testing.T) {
+	tests := []struct {
+		name      string
+		raw       string
+		wantError bool
+	}{
+		{"NoState", `{"status":{"containerStatuses":[{}]}}`, false},
+		{"Running", `{"status":{"containerStatuses":[{"state":{"running":{}}}]}}`, false},
+		{"Waiting", `{"status":{"containerStatuses":[{"state":{"waiting":{"reason":"ContainerCreating"}}}]}}`, false},
+		{"CrashLoop", `{"status":{"containerStatuses":[{"state":{"waiting":{"reason":"CrashLoopBackOff"}}}]}}`, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var status resourceStatus
+			if err := json.Unmarshal([]byte(tt.raw), &status); err != nil {
+				t.Fatal(err)
+			}
+			_, err := checkContainerStatuses(status)
+			if (err != nil) != tt.wantError || (tt.wantError && !errors.Is(err, errTerminalFailure)) {
+				t.Fatalf("Unexpected error: %v", err)
+			}
+		})
+	}
+}

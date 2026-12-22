@@ -14,6 +14,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/logx"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 	"github.com/nguiland/cluster-toolkit/internal/waiter"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 const (
@@ -31,7 +32,7 @@ type dependencySnapshot struct {
 }
 
 type dependencyState struct {
-	Metadata resource.Metadata `json:"metadata"`
+	Metadata metav1.ObjectMeta `json:"metadata"`
 	Spec     struct {
 		Type string `json:"type"`
 	} `json:"spec"`
@@ -364,7 +365,7 @@ func readSnapshot(ref resource.Reference, raw []byte) (dependencySnapshot, error
 		return dependencySnapshot{}, fmt.Errorf("Missing identity or generation for dependency %s", ref)
 	}
 	snapshot := dependencySnapshot{
-		uid:           object.Metadata.UID,
+		uid:           string(object.Metadata.UID),
 		generation:    object.Metadata.Generation,
 		existenceOnly: isOCIHelmRepository(ref, object.Spec.Type),
 	}

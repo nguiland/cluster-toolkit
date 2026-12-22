@@ -10,6 +10,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/execx"
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
+	corev1 "k8s.io/api/core/v1"
 )
 
 var errTerminalFailure = errors.New("Terminal failure")
@@ -53,11 +54,7 @@ type resourceStatus struct {
 		Conditions []resource.Condition `json:"conditions"`
 
 		ContainerStatuses []struct {
-			State struct {
-				Waiting struct {
-					Reason string `json:"reason"`
-				} `json:"waiting"`
-			} `json:"state"`
+			State corev1.ContainerState `json:"state"`
 		} `json:"containerStatuses"`
 	} `json:"status"`
 }
@@ -154,6 +151,9 @@ func checkConditions(
 
 func checkContainerStatuses(status resourceStatus) (bool, error) {
 	for _, s := range status.Status.ContainerStatuses {
+		if s.State.Waiting == nil {
+			continue
+		}
 		reason := s.State.Waiting.Reason
 		if reason == reasonCrashLoopBackOff || reason == reasonContainerError {
 			return false, fmt.Errorf(

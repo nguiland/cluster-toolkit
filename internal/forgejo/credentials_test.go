@@ -33,7 +33,12 @@ func testSecretClient(t *testing.T) (Client, string) {
 	path := filepath.Join(dir, "kubectl")
 	script := `#!/bin/sh
 case "$1 $2 $3" in
-  "get secret forgejo-docker-config") exit 1 ;;
+  "get secret forgejo-docker-config")
+    if [ -n "$TEST_BOOTSTRAP_SECRET" ]; then
+      printf '%s' "$TEST_BOOTSTRAP_SECRET"
+    else
+      exit 1
+    fi ;;
   "get secret forgejo-admin") printf '%s' "$TEST_ADMIN_SECRET" ;;
   "get secret root-ca-public") printf '%s' "$TEST_CA_SECRET" ;;
   "get configmap env-settings")
@@ -51,6 +56,7 @@ esac
 	}
 	manifest := filepath.Join(dir, "manifest.json")
 	t.Setenv("TEST_MANIFEST", manifest)
+	t.Setenv("TEST_BOOTSTRAP_SECRET", "")
 	return Client{Runner: execx.Runner{Kubectl: path}}, manifest
 }
 
@@ -84,6 +90,39 @@ func TestEnsureBootstrapCredentials_AdminSecretIsPresent_ApplyDockerConfigWithDe
 	}
 	if !reflect.DeepEqual(manifest, want) {
 		t.Fatalf("Unexpected applied manifest: got %s, want %#v", data, want)
+	}
+}
+
+func TestEnsureBootstrapCredentials_SecretOwnershipVaries_RespectControllerAndBootstrapMarker(t *testing.T) {
+	tests := []struct {
+		name      string
+		secret    string
+		wantApply bool
+		wantError bool
+	}{
+		{"ControllerOwned", `{"metadata":{"ownerReferences":[{"kind":"ForgejoRegistryCredentials","name":"registry","controller":true}]}}`, false, false},
+		{"NotControllerOwned", `{"metadata":{"ownerReferences":[{"kind":"ForgejoRegistryCredentials","name":"registry","controller":false}]}}`, false, true},
+		{"ControllerUnset", `{"metadata":{"ownerReferences":[{"kind":"ForgejoRegistryCredentials","name":"registry"}]}}`, false, true},
+		{"BootstrapMarked", `{"metadata":{"annotations":{"registry.nguiland.org/bootstrap-namespace":"bootstrap"}}}`, true, false},
+		{"InvalidMetadata", `{"metadata":{"creationTimestamp":"invalid","ownerReferences":[{"kind":"ForgejoRegistryCredentials","name":"registry","controller":true}]}}`, false, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			client, manifestPath := testSecretClient(t)
+			t.Setenv("TEST_BOOTSTRAP_SECRET", tt.secret)
+			t.Setenv("TEST_ADMIN_SECRET", `{"data":{"username":"dXNlcg==","password":"cGFzcw=="}}`)
+			err := client.EnsureBootstrapCredentials(context.Background(), "platform", "bootstrap")
+			if (err != nil) != tt.wantError {
+				t.Fatalf("Unexpected error: %v", err)
+			}
+			_, err = os.Stat(manifestPath)
+			if tt.wantApply && err != nil {
+				t.Fatalf("Expected manifest to be applied: %v", err)
+			}
+			if !tt.wantApply && !os.IsNotExist(err) {
+				t.Fatalf("Expected no manifest to be applied: %v", err)
+			}
+		})
 	}
 }
 

@@ -8,10 +8,11 @@ import (
 
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 type resourceSuspension struct {
-	Metadata resource.Metadata `json:"metadata"`
+	Metadata metav1.ObjectMeta `json:"metadata"`
 	Spec     struct {
 		Suspend bool `json:"suspend"`
 	} `json:"spec"`
@@ -89,7 +90,7 @@ func (c Client) Suspend(ctx context.Context, ref resource.Reference) (string, er
 	if err := c.patchSuspension(ctx, ref, current, true); err != nil {
 		return "", err
 	}
-	return current.Metadata.UID, nil
+	return string(current.Metadata.UID), nil
 }
 
 // Resume supports HelmReleases and Kustomizations. It checks the supplied UID,
@@ -99,7 +100,7 @@ func (c Client) Resume(ctx context.Context, ref resource.Reference, uid string) 
 	if err != nil {
 		return err
 	}
-	if uid == "" || current.Metadata.UID != uid {
+	if uid == "" || string(current.Metadata.UID) != uid {
 		return fmt.Errorf("Cannot restore suspension of %s: resource identity changed", ref)
 	}
 	if current.Spec.Suspend {

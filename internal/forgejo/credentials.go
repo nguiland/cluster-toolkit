@@ -10,6 +10,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func (c Client) EnsureBootstrapCredentials(ctx context.Context, namespace, bootstrapNamespace string) error {
@@ -25,12 +26,14 @@ func (c Client) EnsureBootstrapCredentials(ctx context.Context, namespace, boots
 	)
 
 	if err == nil {
-		var secret resource.MetadataObject
+		var secret metav1.PartialObjectMetadata
 
-		json.Unmarshal([]byte(raw), &secret)
+		if err := json.Unmarshal([]byte(raw), &secret); err != nil {
+			return fmt.Errorf("Unable to parse bootstrap registry credentials metadata: %w", err)
+		}
 
-		for _, owner := range secret.Metadata.OwnerReferences {
-			if owner.Kind == resource.KindForgejoRegistryCredentials &&
+		for _, owner := range secret.OwnerReferences {
+			if owner.Kind == string(resource.KindForgejoRegistryCredentials) &&
 				owner.Name == infra.ResourceRegistryCredentials &&
 				owner.Controller != nil &&
 				*owner.Controller {
@@ -38,7 +41,7 @@ func (c Client) EnsureBootstrapCredentials(ctx context.Context, namespace, boots
 			}
 		}
 
-		if secret.Metadata.Annotations[infra.AnnotationBootstrapNamespace] != bootstrapNamespace {
+		if secret.Annotations[infra.AnnotationBootstrapNamespace] != bootstrapNamespace {
 			return fmt.Errorf(
 				"%s %s/%s is neither controller-managed nor bootstrap-marked",
 				resource.KindSecret,

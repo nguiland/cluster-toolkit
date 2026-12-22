@@ -9,6 +9,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/infra"
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 func (o Orchestrator) cleanupDeployment(state *deploymentState) error {
@@ -197,15 +198,15 @@ func (o Orchestrator) verifyHandoff(ctx context.Context, namespace string) error
 		return err
 	}
 
-	var secret resource.MetadataObject
+	var secret metav1.PartialObjectMetadata
 
 	if err = json.Unmarshal([]byte(raw), &secret); err != nil {
 		return err
 	}
 
 	managed := false
-	for _, owner := range secret.Metadata.OwnerReferences {
-		if owner.Kind == resource.KindForgejoRegistryCredentials &&
+	for _, owner := range secret.OwnerReferences {
+		if owner.Kind == string(resource.KindForgejoRegistryCredentials) &&
 			owner.Name == infra.ResourceRegistryCredentials &&
 			owner.Controller != nil &&
 			*owner.Controller {
@@ -213,7 +214,7 @@ func (o Orchestrator) verifyHandoff(ctx context.Context, namespace string) error
 		}
 	}
 
-	if secret.Metadata.Annotations[infra.AnnotationBootstrapNamespace] != "" || !managed {
+	if secret.Annotations[infra.AnnotationBootstrapNamespace] != "" || !managed {
 		return fmt.Errorf(
 			"%s did not take ownership of %s/%s",
 			resource.KindForgejoRegistryCredentials,

@@ -12,6 +12,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/logx"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 	"github.com/nguiland/cluster-toolkit/internal/waiter"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 var reconcileRequestSequence atomic.Uint64
@@ -75,7 +76,7 @@ func (c Client) checkReconciliation(ctx context.Context, ref resource.Reference,
 		return false, fmt.Errorf("Resource %s disappeared while waiting for reconciliation", ref)
 	}
 	var object struct {
-		Metadata resource.Metadata `json:"metadata"`
+		Metadata metav1.ObjectMeta `json:"metadata"`
 		Status   struct {
 			LastHandledReconcileAt string               `json:"lastHandledReconcileAt"`
 			Conditions             []resource.Condition `json:"conditions"`
