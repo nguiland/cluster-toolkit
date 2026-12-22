@@ -85,14 +85,14 @@ func (o Orchestrator) prepareForgejo(ctx context.Context, environment string, st
 	return nil
 }
 
-func (o Orchestrator) publishRegistryProvisioner(ctx context.Context, state *deploymentState) error {
+func (o Orchestrator) prepareForgejoDependents(ctx context.Context, state *deploymentState) error {
 	provisioner := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejoRegistryProvisioner, resource.TypeHelmRelease)
 	through := state.dependentSuspension.Plan.Through(provisioner)
-	for _, ref := range through {
-		if state.dependentSuspension.PreviouslySuspended(ref) {
-			return fmt.Errorf("Cannot prepare registry provisioner: %s was already suspended", ref)
-		}
+	listener := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseGitEventListener, resource.TypeHelmRelease)
+	if err := validateForgejoSuspensions(state, through, listener); err != nil {
+		return err
 	}
+
 	if err := o.runPipelineBatch(ctx, pipelineBatch{
 		namespace:          state.namespace,
 		bootstrapNamespace: state.bootstrapNamespace,
@@ -108,11 +108,44 @@ func (o Orchestrator) publishRegistryProvisioner(ctx context.Context, state *dep
 				manifest:   manifestForgejoRegistryProvisionerChart,
 				label:      labelPrefixChart + manifestForgejoRegistryProvisionerChart,
 			},
+			{
+				repository: repositoryAppsGitEventListener,
+				manifest:   manifestGitEventListenerImage,
+				label:      labelPrefixImage + manifestGitEventListenerImage,
+			},
+			{
+				repository: repositoryChartsGitEventListener,
+				manifest:   manifestGitEventListenerChart,
+				label:      labelPrefixChart + manifestGitEventListenerChart,
+			},
 		},
 	}); err != nil {
 		return err
 	}
+	if err := o.prepareRegistryProvisioner(ctx, state, provisioner, through); err != nil {
+		return err
+	}
+	return o.prepareGitEventListener(ctx, state, listener)
+}
 
+func validateForgejoSuspensions(state *deploymentState, through []resource.Reference, listener resource.Reference) error {
+	for _, ref := range through {
+		if state.dependentSuspension.PreviouslySuspended(ref) {
+			return fmt.Errorf("Cannot prepare registry provisioner: %s was already suspended", ref)
+		}
+	}
+	if state.dependentSuspension.PreviouslySuspended(listener) {
+		return fmt.Errorf("Cannot prepare git event listener: %s was already suspended", listener)
+	}
+	return nil
+}
+
+func (o Orchestrator) prepareRegistryProvisioner(
+	ctx context.Context,
+	state *deploymentState,
+	provisioner resource.Reference,
+	through []resource.Reference,
+) error {
 	if err := o.Flux.ResumeDependents(ctx, &state.dependentSuspension, through); err != nil {
 		return err
 	}
@@ -130,31 +163,7 @@ func (o Orchestrator) publishRegistryProvisioner(ctx context.Context, state *dep
 	return o.verifyHandoff(ctx, state.bootstrapNamespace)
 }
 
-func (o Orchestrator) publishGitEventListener(ctx context.Context, state *deploymentState) error {
-	listener := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseGitEventListener, resource.TypeHelmRelease)
-	if state.dependentSuspension.PreviouslySuspended(listener) {
-		return fmt.Errorf("Cannot prepare git event listener: %s was already suspended", listener)
-	}
-	if err := o.runPipelineBatch(ctx, pipelineBatch{
-		namespace:          state.namespace,
-		bootstrapNamespace: state.bootstrapNamespace,
-		organization:       organizationPlatform,
-		entries: []pipelineBatchEntry{
-			{
-				repository: repositoryAppsGitEventListener,
-				manifest:   manifestGitEventListenerImage,
-				label:      labelPrefixImage + manifestGitEventListenerImage,
-			},
-			{
-				repository: repositoryChartsGitEventListener,
-				manifest:   manifestGitEventListenerChart,
-				label:      labelPrefixChart + manifestGitEventListenerChart,
-			},
-		},
-	}); err != nil {
-		return err
-	}
-
+func (o Orchestrator) prepareGitEventListener(ctx context.Context, state *deploymentState, listener resource.Reference) error {
 	if _, err := kubectl.Get(
 		ctx,
 		o.Runner, resource.TypeHelmRelease, infra.HelmReleaseGitEventListener,

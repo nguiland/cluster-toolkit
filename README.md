@@ -38,7 +38,7 @@ The Flux client can also discover and suspend same-kind Kustomization dependents
 
 The same shared monitor is used for Kubernetes resource waits throughout deployment and setup—not only PipelineRuns. It covers waits for resources to exist and for conditions such as `Ready` and `Succeeded`, including Flux resources, workloads, repositories, and Tekton PipelineRuns. Concurrent waits appear together in one task panel.
 
-The deployment publishes the registry-provisioner image/chart and git-event-listener image/chart in parallel pairs, so those PipelineRuns are shown concurrently as well.
+The deployment publishes all four registry-provisioner and git-event-listener image/chart PipelineRuns concurrently. It then prepares the provisioner, verifies credential handoff, and prepares the listener.
 
 The terminal renderer uses Bubble Tea's alternate screen. It shows application and subprocess logs in a scrollable upper pane and the live Kubernetes resource-wait task panel below it. Spinner frames replace one another in place; terminal resize events recalculate the layout without restarting the animation.
 

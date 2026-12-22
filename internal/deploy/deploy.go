@@ -51,11 +51,7 @@ func (o Orchestrator) Deploy(ctx context.Context, environment, namespace string)
 		return fmt.Errorf("Unable to prepare shared %s dependencies: %w", resource.KindPipelineRun, err)
 	}
 
-	if err := o.publishRegistryProvisioner(ctx, &state); err != nil {
-		return err
-	}
-
-	if err := o.publishGitEventListener(ctx, &state); err != nil {
+	if err := o.prepareForgejoDependents(ctx, &state); err != nil {
 		return err
 	}
 

@@ -11,7 +11,9 @@ import (
 
 	"github.com/nguiland/cluster-toolkit/internal/execx"
 	"github.com/nguiland/cluster-toolkit/internal/flux"
+	"github.com/nguiland/cluster-toolkit/internal/infra"
 	"github.com/nguiland/cluster-toolkit/internal/pipeline"
+	"github.com/nguiland/cluster-toolkit/internal/resource"
 )
 
 func TestRunPipelineBatch_EntriesAreInvalid_ReturnError(t *testing.T) {
@@ -110,6 +112,103 @@ func TestRunPipelineBatch_RepositoryPreparationFails_ReturnErrorWithoutStartingP
 	}
 }
 
+func TestPrepareForgejoDependents_SuspensionPlansVary_PublishBeforeHandoff(t *testing.T) {
+	tests := []struct {
+		name string
+		plan string
+	}{
+		{"listener suspended", "parallel"},
+		{"listener absent from snapshot", "missing"},
+		{"provisioner absent from snapshot", "missing-provisioner"},
+		{"listener required by provisioner", "prerequisite"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			orchestrator, state, dir := newWorkloadsTestOrchestrator(t, ctx, tt.plan)
+			if err := orchestrator.prepareForgejoDependents(ctx, &state); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(filepath.Join(dir, "handoff")); err != nil {
+				t.Fatalf("handoff was not verified: %v", err)
+			}
+		})
+	}
+}
+
+func TestPrepareForgejoDependents_ListenerAlreadySuspended_DoNotStartPipelines(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	orchestrator, state, dir := newWorkloadsTestOrchestrator(t, ctx, "already-suspended")
+	err := orchestrator.prepareForgejoDependents(ctx, &state)
+	if err == nil || !strings.Contains(err.Error(), "git event listener") {
+		t.Fatalf("error = %v, want git event listener suspension error", err)
+	}
+	assertFileAbsent(t, filepath.Join(dir, "handoff"))
+	assertFileAbsent(t, filepath.Join(dir, "create-attempted"))
+}
+
+func TestPrepareForgejoDependents_PipelineFails_DoNotResumeProvisioner(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	orchestrator, state, dir := newWorkloadsTestOrchestrator(t, ctx, "parallel")
+	t.Setenv("BATCH_TEST_FAIL_PIPELINE", repositoryAppsGitEventListener)
+	err := orchestrator.prepareForgejoDependents(ctx, &state)
+	if err == nil || !strings.Contains(err.Error(), "task(s) failed") {
+		t.Fatalf("error = %v, want pipeline failure", err)
+	}
+	assertFileAbsent(t, filepath.Join(dir, "handoff"))
+	if _, err := os.Stat(filepath.Join(dir, "suspended-"+infra.HelmReleaseForgejoRegistryProvisioner)); err != nil {
+		t.Fatalf("provisioner was resumed after pipeline failure: %v", err)
+	}
+}
+
+func newWorkloadsTestOrchestrator(t *testing.T, ctx context.Context, plan string) (Orchestrator, deploymentState, string) {
+	t.Helper()
+	entries := []pipelineBatchEntry{
+		{repository: repositoryAppsForgejoRegistryProvisioner, manifest: manifestForgejoRegistryProvisionerImage},
+		{repository: repositoryChartsForgejoRegistryProvisioner, manifest: manifestForgejoRegistryProvisionerChart},
+		{repository: repositoryAppsGitEventListener, manifest: manifestGitEventListenerImage},
+		{repository: repositoryChartsGitEventListener, manifest: manifestGitEventListenerChart},
+	}
+	repositories := strings.Join([]string{
+		repositoryAppsForgejoRegistryProvisioner,
+		repositoryChartsForgejoRegistryProvisioner,
+		repositoryAppsGitEventListener,
+		repositoryChartsGitEventListener,
+	}, " ")
+	orchestrator, dir := newBatchTestOrchestrator(t, repositories)
+	orchestrator.Runner = orchestrator.Flux.Runner
+	t.Setenv("BATCH_TEST_DEPLOY_PLAN", plan)
+	t.Setenv("BATCH_TEST_FAIL_PIPELINE", "")
+	for _, entry := range entries {
+		path := filepath.Join(dir, entry.manifest)
+		if err := os.MkdirAll(filepath.Dir(path), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(entry.repository+"\n"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	state := deploymentState{namespace: "local", bootstrapNamespace: "platform"}
+	target := resource.NewReference("platform", infra.HelmReleaseForgejo, resource.TypeHelmRelease)
+	var err error
+	state.dependentSuspension, err = orchestrator.Flux.SuspendDependents(ctx, target, "platform")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return orchestrator, state, dir
+}
+
+func assertFileAbsent(t *testing.T, path string) {
+	t.Helper()
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Fatalf("expected %s to be absent; stat error = %v", path, err)
+	}
+}
+
 func newBatchTestOrchestrator(t *testing.T, repositories string) (Orchestrator, string) {
 	t.Helper()
 	if runtime.GOOS == "windows" {
@@ -152,18 +251,121 @@ case "$1/$2" in
     ;;
   create/-f)
     : > "$BATCH_TEST_DIR/create-attempted"
+    name=$(head -n 1 "$3")
     for repo in $BATCH_TEST_REPOSITORIES; do
       if [ ! -f "$BATCH_TEST_DIR/ready-$repo" ]; then
         echo "pipeline started before repositories were ready" >&2
         exit 1
       fi
     done
-    name=$(head -n 1 "$3")
     cp "$3" "$BATCH_TEST_DIR/created-$name"
     printf '%s\n' "$name"
     ;;
   get/pipelinerun)
-    printf '%s\n' '{"status":{"conditions":[{"type":"Succeeded","status":"True"}]}}'
+    if [ -n "$BATCH_TEST_DEPLOY_PLAN" ]; then
+      for repo in $BATCH_TEST_REPOSITORIES; do
+        attempts=0
+        while [ ! -f "$BATCH_TEST_DIR/created-$repo" ]; do
+          attempts=$((attempts + 1))
+          if [ "$attempts" -ge 100 ]; then
+            echo "pipelines did not start concurrently" >&2
+            exit 1
+          fi
+          sleep 0.05
+        done
+      done
+    fi
+    : > "$BATCH_TEST_DIR/finished-$3"
+    if [ "$3" = "$BATCH_TEST_FAIL_PIPELINE" ]; then
+      printf '%s\n' '{"status":{"conditions":[{"type":"Succeeded","status":"False","reason":"Failed"}]}}'
+    else
+      printf '%s\n' '{"status":{"conditions":[{"type":"Succeeded","status":"True"}]}}'
+    fi
+    ;;
+  get/helmrelease)
+    if [ "$3" = -n ]; then
+      case "$BATCH_TEST_DEPLOY_PLAN" in
+        missing)
+          printf '%s\n' '{"items":[{"metadata":{"name":"forgejo-registry-provisioner","namespace":"platform"},"spec":{"dependsOn":[{"name":"forgejo"}]}}]}' ;;
+        missing-provisioner)
+          printf '%s\n' '{"items":[{"metadata":{"name":"git-event-listener","namespace":"platform"},"spec":{"dependsOn":[{"name":"forgejo"}]}}]}' ;;
+        prerequisite)
+          printf '%s\n' '{"items":[{"metadata":{"name":"forgejo-registry-provisioner","namespace":"platform"},"spec":{"dependsOn":[{"name":"git-event-listener"}]}},{"metadata":{"name":"git-event-listener","namespace":"platform"},"spec":{"dependsOn":[{"name":"forgejo"}]}}]}' ;;
+        *)
+          printf '%s\n' '{"items":[{"metadata":{"name":"forgejo-registry-provisioner","namespace":"platform"},"spec":{"dependsOn":[{"name":"forgejo"}]}},{"metadata":{"name":"git-event-listener","namespace":"platform"},"spec":{"dependsOn":[{"name":"forgejo"}]}}]}' ;;
+      esac
+    else
+      suspended=false
+      if [ -f "$BATCH_TEST_DIR/suspended-$3" ] || { [ "$BATCH_TEST_DEPLOY_PLAN" = already-suspended ] && [ "$3" = git-event-listener ]; }; then
+        suspended=true
+      fi
+      stamp=""
+      if [ -f "$BATCH_TEST_DIR/request-helmrelease-$3" ]; then stamp=$(cat "$BATCH_TEST_DIR/request-helmrelease-$3"); fi
+      printf '{"metadata":{"uid":"%s","resourceVersion":"1","generation":1,"annotations":{"reconcile.fluxcd.io/requestedAt":"%s"}},"spec":{"suspend":%s},"status":{"observedGeneration":1,"lastHandledReconcileAt":"%s","conditions":[{"type":"Ready","status":"True"}]}}\n' "$3" "$stamp" "$suspended" "$stamp"
+    fi
+    ;;
+  patch/helmrelease)
+    case "$*" in
+      *'"path":"/spec/suspend","value":true'*)
+        : > "$BATCH_TEST_DIR/suspended-$3" ;;
+      *'"path":"/spec/suspend","value":false'*)
+        if [ "$3" = forgejo-registry-provisioner ]; then
+          for repo in $BATCH_TEST_REPOSITORIES; do
+            if [ ! -f "$BATCH_TEST_DIR/finished-$repo" ]; then
+              echo "provisioner resumed before pipeline completion: $repo" >&2
+              exit 1
+            fi
+          done
+        elif [ "$BATCH_TEST_DEPLOY_PLAN" != prerequisite ] && [ ! -f "$BATCH_TEST_DIR/handoff" ]; then
+          echo "listener resumed before handoff" >&2
+          exit 1
+        fi
+        rm "$BATCH_TEST_DIR/suspended-$3" ;;
+      *) echo "unexpected patch: $*" >&2; exit 1 ;;
+    esac
+    ;;
+  annotate/helmrelease|annotate/helmchart)
+    if [ "$2" = helmrelease ] && [ "$3" = forgejo-registry-provisioner ]; then
+      for repo in $BATCH_TEST_REPOSITORIES; do
+        if [ ! -f "$BATCH_TEST_DIR/finished-$repo" ]; then
+          echo "provisioner reconciled before pipeline completion: $repo" >&2
+          exit 1
+        fi
+      done
+    fi
+    case "$6" in
+      reconcile.fluxcd.io/requestedAt=*) printf '%s' "${6#*=}" > "$BATCH_TEST_DIR/request-$2-$3" ;;
+      *) echo "missing reconciliation annotation: $*" >&2; exit 1 ;;
+    esac
+    ;;
+  get/helmchart)
+    if [ ! -f "$BATCH_TEST_DIR/handoff" ]; then
+      echo "listener chart reconciled before handoff" >&2
+      exit 1
+    fi
+    for repo in $BATCH_TEST_REPOSITORIES; do
+      if [ ! -f "$BATCH_TEST_DIR/finished-$repo" ]; then
+        echo "listener chart reconciled before pipeline completion: $repo" >&2
+        exit 1
+      fi
+    done
+    stamp=""
+    if [ -f "$BATCH_TEST_DIR/request-helmchart-$3" ]; then stamp=$(cat "$BATCH_TEST_DIR/request-helmchart-$3"); fi
+    printf '{"metadata":{"generation":1,"annotations":{"reconcile.fluxcd.io/requestedAt":"%s"}},"status":{"observedGeneration":1,"lastHandledReconcileAt":"%s","conditions":[{"type":"Ready","status":"True"}]}}\n' "$stamp" "$stamp"
+    ;;
+  get/forgejoregistrycredentials)
+    printf '%s\n' '{"status":{"conditions":[{"type":"Ready","status":"True"}]}}'
+    ;;
+  get/secret)
+    if [ "$BATCH_TEST_DEPLOY_PLAN" = parallel ] && [ ! -f "$BATCH_TEST_DIR/suspended-git-event-listener" ]; then
+      echo "listener was not suspended during handoff" >&2
+      exit 1
+    fi
+    : > "$BATCH_TEST_DIR/handoff"
+    printf '%s\n' '{"metadata":{"ownerReferences":[{"kind":"ForgejoRegistryCredentials","name":"registry","controller":true}]}}'
+    ;;
+  describe/pipelinerun)
+    printf '%s\n' "pipeline failed"
     ;;
   *) echo "unexpected kubectl request: $*" >&2; exit 1 ;;
 esac

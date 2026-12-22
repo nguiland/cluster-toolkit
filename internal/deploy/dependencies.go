@@ -11,7 +11,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 )
 
-// waitSharedDependencies verifies prerequisites shared by both publication batches.
+// waitSharedDependencies verifies prerequisites shared by the publication pipelines.
 // It is deliberately called once per deployment, not once per pipeline.
 func (o Orchestrator) waitSharedDependencies(ctx context.Context, bootstrapNamespace string) error {
 	references := []resource.Reference{
