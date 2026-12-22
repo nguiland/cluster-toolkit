@@ -135,7 +135,7 @@ func fetch(ctx context.Context, url string, limit int64) ([]byte, error) {
 }
 
 func checksumFor(checksums, filename string) (string, error) {
-	for _, line := range strings.Split(checksums, "\n") {
+	for line := range strings.SplitSeq(checksums, "\n") {
 		fields := strings.Fields(line)
 		if len(fields) == 0 || (filename != "" && (len(fields) != 2 || fields[1] != filename)) {
 			continue

@@ -19,10 +19,8 @@ func (r Reference) String() string {
 
 func NewReference(namespace, name string, resourceType Type) Reference {
 	return Reference{
-		NamespacedName: types.NamespacedName{
-			Namespace: namespace,
-			Name:      name,
-		},
-		Type: resourceType,
+		Namespace: namespace,
+		Name:      name,
+		Type:      resourceType,
 	}
 }

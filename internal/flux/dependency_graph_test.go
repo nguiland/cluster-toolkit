@@ -346,7 +346,7 @@ func TestDependencySnapshot_ResourceIdentityGenerationOrOwnerChanges_DetectChang
 
 func TestWaitDependencyLevels_MultipleLevelsContainIndependentDependencies_LimitParallelismAndRespectOrder(t *testing.T) {
 	var first []resource.Reference
-	for i := 0; i < concurrencyDependencyWait+1; i++ {
+	for i := range concurrencyDependencyWait + 1 {
 		first = append(first, resource.NewReference("local", fmt.Sprint(i), resource.TypeSecret))
 	}
 	last := resource.NewReference("local", "dependent", resource.TypeSecret)

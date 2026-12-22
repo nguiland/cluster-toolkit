@@ -162,7 +162,7 @@ func removeWebhooks(ctx context.Context, runner execx.Runner) {
 func removeCRDs(ctx context.Context, runner execx.Runner) {
 	crds, _ := kubectl.Get(ctx, runner, "crds", kubectl.OptionOutput, kubectl.OutputName)
 
-	for _, crd := range strings.Fields(crds) {
+	for crd := range strings.FieldsSeq(crds) {
 		_ = kubectl.Delete(ctx, runner, crd, "--timeout=10s")
 	}
 }

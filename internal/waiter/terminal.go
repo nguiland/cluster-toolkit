@@ -368,10 +368,7 @@ func (m taskModel) View() string {
 	b.WriteByte('\n')
 	b.WriteString("Kubernetes resource waits")
 	visibleTasks := taskRows - 1
-	taskStart := len(m.order) - visibleTasks
-	if taskStart < 0 {
-		taskStart = 0
-	}
+	taskStart := max(len(m.order)-visibleTasks, 0)
 	for _, name := range m.order[taskStart:] {
 		t := m.tasks[name]
 		icon := frames[m.frame%len(frames)]
