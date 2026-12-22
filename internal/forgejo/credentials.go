@@ -9,12 +9,8 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/infra"
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
+	corev1 "k8s.io/api/core/v1"
 )
-
-func decode(s string) string {
-	decoded, _ := base64.StdEncoding.DecodeString(s)
-	return string(decoded)
-}
 
 func (c Client) EnsureBootstrapCredentials(ctx context.Context, namespace, bootstrapNamespace string) error {
 	raw, err := kubectl.Get(
@@ -57,31 +53,9 @@ func (c Client) EnsureBootstrapCredentials(ctx context.Context, namespace, boots
 		return err
 	}
 
-	creds, err := kubectl.Get(
-		ctx,
-		c.Runner,
-		resource.TypeSecret,
-		infra.SecretForgejoAdmin,
-		kubectl.OptionNamespace,
-		bootstrapNamespace,
-		kubectl.OptionOutput,
-		kubectl.OutputJSON,
-	)
+	username, password, err := c.adminCredentials(ctx, bootstrapNamespace)
 	if err != nil {
 		return err
-	}
-
-	var secret struct {
-		Data map[string]string `json:"data"`
-	}
-
-	json.Unmarshal([]byte(creds), &secret)
-
-	username := decode(secret.Data[keyForgejoAdminUsername])
-	password := decode(secret.Data[keyForgejoAdminPassword])
-
-	if username == "" || password == "" {
-		return fmt.Errorf("Forgejo administrator credentials are missing")
 	}
 
 	auth := base64.StdEncoding.EncodeToString([]byte(username + ":" + password))
@@ -96,23 +70,24 @@ func (c Client) EnsureBootstrapCredentials(ctx context.Context, namespace, boots
 
 	encoded, _ := json.Marshal(docker)
 
-	manifest := map[string]any{
-		"apiVersion": "v1",
-		"kind":       resource.KindSecret,
-		"metadata": map[string]any{
-			"name":      infra.SecretForgejoDockerConfig,
-			"namespace": bootstrapNamespace,
-			"annotations": map[string]string{
-				infra.AnnotationBootstrapNamespace: bootstrapNamespace,
-			},
+	manifest := corev1.Secret{
+		APIVersion: "v1",
+		Kind:       string(resource.KindSecret),
+		Name:       infra.SecretForgejoDockerConfig,
+		Namespace:  bootstrapNamespace,
+		Annotations: map[string]string{
+			infra.AnnotationBootstrapNamespace: bootstrapNamespace,
 		},
-		"type": typeDockerConfigSecret,
-		"data": map[string]string{
-			keyDockerConfigJSON: base64.StdEncoding.EncodeToString(encoded),
+		Type: corev1.SecretTypeDockerConfigJson,
+		Data: map[string][]byte{
+			corev1.DockerConfigJsonKey: encoded,
 		},
 	}
 
-	data, _ := json.Marshal(manifest)
+	data, err := json.Marshal(manifest)
+	if err != nil {
+		return err
+	}
 
 	return kubectl.ApplyQuietStdout(
 		ctx,

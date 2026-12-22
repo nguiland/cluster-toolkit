@@ -14,9 +14,6 @@ const (
 
 	keyRootCACertificate = "ca.crt"
 
-	keyDockerConfigJSON    = ".dockerconfigjson"
-	typeDockerConfigSecret = "kubernetes.io/dockerconfigjson"
-
 	pathForgejoOrganizationsAPI = "/api/v1/orgs"
 	visibilityPrivate           = "private"
 )

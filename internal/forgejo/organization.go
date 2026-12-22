@@ -12,6 +12,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/logx"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
+	corev1 "k8s.io/api/core/v1"
 )
 
 func (c Client) EnsureOrganization(
@@ -53,16 +54,14 @@ func (c Client) adminCredentials(ctx context.Context, namespace string) (string,
 		return "", "", err
 	}
 
-	var secret struct {
-		Data map[string]string `json:"data"`
-	}
+	var secret corev1.Secret
 
 	if err := json.Unmarshal([]byte(raw), &secret); err != nil {
-		return "", "", err
+		return "", "", fmt.Errorf("Unable to parse Forgejo administrator credentials: %w", err)
 	}
 
-	username := decode(secret.Data[keyForgejoAdminUsername])
-	password := decode(secret.Data[keyForgejoAdminPassword])
+	username := string(secret.Data[keyForgejoAdminUsername])
+	password := string(secret.Data[keyForgejoAdminPassword])
 
 	if username == "" || password == "" {
 		return "", "", fmt.Errorf("Forgejo administrator credentials are missing")

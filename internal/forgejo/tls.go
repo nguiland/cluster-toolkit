@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/tls"
 	"crypto/x509"
-	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -14,6 +13,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/logx"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 	"github.com/nguiland/cluster-toolkit/internal/waiter"
+	corev1 "k8s.io/api/core/v1"
 )
 
 func (c Client) waitForCertificates(ctx context.Context, namespace string) error {
@@ -91,18 +91,13 @@ func (c Client) appendRootCA(ctx context.Context, roots *x509.CertPool) error {
 		return err
 	}
 
-	var secret struct {
-		Data map[string]string `json:"data"`
-	}
+	var secret corev1.Secret
 
 	if err := json.Unmarshal([]byte(raw), &secret); err != nil {
 		return err
 	}
 
-	pem, err := base64.StdEncoding.DecodeString(
-		secret.Data[keyRootCACertificate],
-	)
-	if err != nil || !roots.AppendCertsFromPEM(pem) {
+	if !roots.AppendCertsFromPEM(secret.Data[keyRootCACertificate]) {
 		return fmt.Errorf(
 			"%s %s/%s contains an invalid %s certificate",
 			resource.KindSecret,
