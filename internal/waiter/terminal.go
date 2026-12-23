@@ -288,6 +288,7 @@ func newTaskModel(ready chan struct{}) taskModel {
 func (m taskModel) Init() tea.Cmd {
 	return tea.Batch(func() tea.Msg { return readyMsg{} }, spinnerTick())
 }
+
 func spinnerTick() tea.Cmd {
 	return tea.Tick(110*time.Millisecond, func(t time.Time) tea.Msg { return tickMsg(t) })
 }
