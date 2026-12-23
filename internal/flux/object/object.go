@@ -18,8 +18,9 @@ type State struct {
 		Type string `json:"type"`
 	} `json:"spec"`
 	Status struct {
-		ObservedGeneration int64              `json:"observedGeneration"`
-		Conditions         []metav1.Condition `json:"conditions"`
+		ObservedGeneration     int64              `json:"observedGeneration"`
+		LastHandledReconcileAt string             `json:"lastHandledReconcileAt"`
+		Conditions             []metav1.Condition `json:"conditions"`
 	} `json:"status"`
 }
 

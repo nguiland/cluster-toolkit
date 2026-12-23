@@ -14,7 +14,6 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/logx"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 	"github.com/nguiland/cluster-toolkit/internal/waiter"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 var reconcileRequestSequence atomic.Uint64
@@ -82,13 +81,7 @@ func (c Reconciler) check(ctx context.Context, ref resource.Reference, stamp str
 	if !found {
 		return false, fmt.Errorf("Resource %s disappeared while waiting for reconciliation", ref)
 	}
-	var state struct {
-		Metadata metav1.ObjectMeta `json:"metadata"`
-		Status   struct {
-			LastHandledReconcileAt string             `json:"lastHandledReconcileAt"`
-			Conditions             []metav1.Condition `json:"conditions"`
-		} `json:"status"`
-	}
+	var state object.State
 	if err := json.Unmarshal(raw, &state); err != nil {
 		return false, fmt.Errorf("Unable to parse reconciliation status of %s: %w", ref, err)
 	}
