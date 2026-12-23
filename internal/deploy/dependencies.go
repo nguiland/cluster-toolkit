@@ -15,7 +15,6 @@ import (
 // It is deliberately called once per deployment, not once per pipeline.
 func (o Orchestrator) waitSharedDependencies(ctx context.Context, bootstrapNamespace string) error {
 	references := []resource.Reference{
-		resource.NewReference(bootstrapNamespace, infra.SecretForgejoDockerConfig, resource.KindSecret),
 		resource.NewReference(bootstrapNamespace, infra.SecretSshCredentials, resource.KindSecret),
 		resource.NewReference(bootstrapNamespace, infra.ServiceAccountTektonPipelineRunner, resource.KindServiceAccount),
 	}
