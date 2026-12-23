@@ -24,6 +24,8 @@ func SetOutputSink(sink func([]byte)) {
 
 type terminalWriter struct{ out io.Writer }
 
+var _ io.Writer = terminalWriter{}
+
 func (w terminalWriter) Write(p []byte) (int, error) {
 	outputMu.Lock()
 	defer outputMu.Unlock()

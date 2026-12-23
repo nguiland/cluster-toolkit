@@ -279,6 +279,8 @@ type taskModel struct {
 	readyOnce     *sync.Once
 }
 
+var _ tea.Model = taskModel{}
+
 func newTaskModel(ready chan struct{}) taskModel {
 	return taskModel{tasks: map[string]Task{}, width: 80, height: 24, ready: ready, readyOnce: &sync.Once{}}
 }
