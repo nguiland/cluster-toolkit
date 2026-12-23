@@ -36,13 +36,13 @@ For bootstrap, the toolkit also finds direct and transitive HelmRelease consumer
 
 The Flux client can also discover and suspend same-kind Kustomization dependents. The current deployment workflow suspends only HelmRelease dependents.
 
-## Kubernetes resource-wait animation
+## Terminal progress monitor
 
-The same shared monitor is used for Kubernetes resource waits throughout deployment and setup—not only PipelineRuns. It covers waits for resources to exist and for conditions such as `Ready` and `Succeeded`, including Flux resources, workloads, repositories, and Tekton PipelineRuns. Concurrent waits appear together in one task panel.
+The same shared progress monitor is used throughout deployment and setup—not only PipelineRuns. It covers Kubernetes resource waits for existence and conditions such as `Ready` and `Succeeded`, including Flux resources, workloads, repositories, and Tekton PipelineRuns. Concurrent waits appear together in one panel.
 
 The deployment publishes all four registry-provisioner and git-event-listener image/chart PipelineRuns concurrently. It then prepares the provisioner, verifies credential handoff, and prepares the listener.
 
-The terminal renderer uses Bubble Tea's alternate screen. It shows application and subprocess logs in a scrollable upper pane and the live Kubernetes resource-wait task panel below it. Spinner frames replace one another in place; terminal resize events recalculate the layout without restarting the animation.
+The terminal renderer uses Bubble Tea's alternate screen. It shows application and subprocess logs in a scrollable upper pane and the live progress panel below it. Spinner frames replace one another in place; terminal resize events recalculate the layout without restarting the animation.
 
 Use the arrow keys or Page Up/Page Down to scroll logs, and End to return to the newest lines. When monitoring ends, the normal terminal screen is restored and the captured log output is replayed there. Set `WAIT_K8S_RESOURCE_ANIMATE=false` to disable the dashboard.
 

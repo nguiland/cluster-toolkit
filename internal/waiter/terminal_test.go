@@ -46,7 +46,7 @@ func TestTaskModel_TerminalIsResized_KeepFrameWithinBounds(t *testing.T) {
 	if got := strings.Count(view, "\n") + 1; got > model.height {
 		t.Fatalf("rendered %d lines after resize to %d rows", got, model.height)
 	}
-	if !strings.Contains(view, "Kubernetes resource waits") {
+	if !strings.Contains(view, "Progress") {
 		t.Fatal("task panel heading disappeared after resize")
 	}
 }
@@ -107,5 +107,25 @@ func TestMonitor_ContextContainsMonitorAndTaskIsBegunTwice_PreserveMonitorAndUpd
 
 	if got := monitor.tasks["platform/pipelinerun/build"].Detail; got != "waiting for Succeeded" {
 		t.Fatalf("task was not updated in place: %q", got)
+	}
+}
+
+func TestMonitor_CompletedTaskIsBegunAgain_RestartTask(t *testing.T) {
+	monitor := NewMonitor(false)
+	const taskName = "local/kustomization/common"
+	monitor.Begin(taskName, "waiting for existence")
+	monitor.Complete(taskName, nil)
+
+	monitor.mu.Lock()
+	monitor.tasks[taskName].Started = time.Time{}
+	monitor.mu.Unlock()
+
+	monitor.Begin(taskName, "waiting to be ready")
+
+	monitor.mu.Lock()
+	defer monitor.mu.Unlock()
+	task := monitor.tasks[taskName]
+	if task.State != "running" || task.Detail != "waiting to be ready" || task.Started.IsZero() || task.Err != nil {
+		t.Fatalf("restarted task = %#v, want running with fresh state", task)
 	}
 }

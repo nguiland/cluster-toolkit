@@ -22,7 +22,7 @@ type Task struct {
 	Err                 error
 }
 
-// Monitor owns Kubernetes resource-wait task state and the lifetime of the
+// Monitor owns progress task state and the lifetime of the
 // alternate-screen dashboard. Logs are kept independently of the visible tail so every byte can
 // be replayed to the normal terminal when the dashboard exits.
 type Monitor struct {
@@ -46,8 +46,8 @@ func NewMonitor(enabled bool) *Monitor {
 
 type monitorContextKey struct{}
 
-// WithMonitor attaches one monitor to an entire CLI operation so every
-// ResourceWaiter shares the same dashboard instead of creating per-wait UIs.
+// WithMonitor attaches one monitor to an entire CLI operation so waiters and
+// other tracked operations share the same dashboard.
 func WithMonitor(ctx context.Context, monitor *Monitor) context.Context {
 	return context.WithValue(ctx, monitorContextKey{}, monitor)
 }
@@ -57,16 +57,30 @@ func MonitorFromContext(ctx context.Context) *Monitor {
 	return monitor
 }
 
-// Begin starts a task, or updates an already-created task. This lets callers
-// show setup work before entering the polling phase without creating duplicates.
+// Begin starts a task, restarts a completed task, or updates an already-running
+// task. This lets callers show setup work before entering the polling phase
+// without creating duplicates.
 func (m *Monitor) Begin(name, detail string) {
 	m.mu.Lock()
-	_, exists := m.tasks[name]
-	m.mu.Unlock()
-	if exists {
-		m.Update(name, detail)
+	t := m.tasks[name]
+	if t != nil {
+		if t.State != "running" {
+			t.State = "running"
+			t.Started = time.Now()
+			t.Err = nil
+		}
+		t.Detail = detail
+		snapshot := *t
+		animated, plain := m.animated, m.plain
+		m.mu.Unlock()
+		if animated {
+			m.send(taskChangedMsg{task: snapshot})
+		} else if plain {
+			m.printPlain(name)
+		}
 		return
 	}
+	m.mu.Unlock()
 	m.Add(name, detail)
 }
 
@@ -369,7 +383,7 @@ func (m taskModel) View() string {
 		b.WriteByte('\n')
 	}
 	b.WriteByte('\n')
-	b.WriteString("Kubernetes resource waits")
+	b.WriteString("Progress")
 	visibleTasks := taskRows - 1
 	taskStart := max(len(m.order)-visibleTasks, 0)
 	for _, name := range m.order[taskStart:] {
