@@ -1,11 +1,11 @@
-package providerfactory
+package factory
 
 import (
 	"testing"
 
 	"github.com/nguiland/cluster-toolkit/internal/config"
-	"github.com/nguiland/cluster-toolkit/internal/dockerdesktop"
 	"github.com/nguiland/cluster-toolkit/internal/execx"
+	"github.com/nguiland/cluster-toolkit/internal/provider/dockerdesktop"
 )
 
 func TestResolve_DockerDesktopProviderIsSelected_ReturnDockerDesktop(t *testing.T) {

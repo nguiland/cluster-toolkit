@@ -1,14 +1,14 @@
-package providerfactory
+package factory
 
 import (
 	"fmt"
 	"strings"
 
 	"github.com/nguiland/cluster-toolkit/internal/config"
-	"github.com/nguiland/cluster-toolkit/internal/dockerdesktop"
 	"github.com/nguiland/cluster-toolkit/internal/execx"
 	"github.com/nguiland/cluster-toolkit/internal/infra"
 	"github.com/nguiland/cluster-toolkit/internal/provider"
+	"github.com/nguiland/cluster-toolkit/internal/provider/dockerdesktop"
 )
 
 // Resolve returns the configured LocalClusterProvider when env is "local".

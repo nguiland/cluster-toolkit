@@ -4,7 +4,7 @@ import (
 	"context"
 
 	"github.com/nguiland/cluster-toolkit/internal/infra"
-	"github.com/nguiland/cluster-toolkit/internal/providerfactory"
+	"github.com/nguiland/cluster-toolkit/internal/provider/factory"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 )
 
@@ -23,7 +23,7 @@ func (o Orchestrator) prepareEnvironment(ctx context.Context, environment, names
 }
 
 func (o Orchestrator) configureProvider(ctx context.Context, environment string) error {
-	localProvider, ok, err := providerfactory.Resolve(o.cfg, environment, o.Runner)
+	localProvider, ok, err := factory.Resolve(o.cfg, environment, o.Runner)
 	if err != nil || !ok {
 		return err
 	}
@@ -32,7 +32,7 @@ func (o Orchestrator) configureProvider(ctx context.Context, environment string)
 }
 
 func (o Orchestrator) configureRegistryAuth(ctx context.Context, environment string) error {
-	localProvider, ok, err := providerfactory.Resolve(o.cfg, environment, o.Runner)
+	localProvider, ok, err := factory.Resolve(o.cfg, environment, o.Runner)
 	if err != nil || !ok {
 		return err
 	}

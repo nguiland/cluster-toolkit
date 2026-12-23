@@ -5,7 +5,7 @@ import (
 
 	"github.com/nguiland/cluster-toolkit/internal/config"
 	"github.com/nguiland/cluster-toolkit/internal/execx"
-	"github.com/nguiland/cluster-toolkit/internal/providerfactory"
+	"github.com/nguiland/cluster-toolkit/internal/provider/factory"
 )
 
 func Run(ctx context.Context, cfg config.Config, runner execx.Runner, cluster, branch string) error {
@@ -18,7 +18,7 @@ func Run(ctx context.Context, cfg config.Config, runner execx.Runner, cluster, b
 		return errInstallationCancelled
 	}
 
-	localProvider, ok, err := providerfactory.Resolve(cfg, cluster, runner)
+	localProvider, ok, err := factory.Resolve(cfg, cluster, runner)
 	if err != nil {
 		return err
 	}
