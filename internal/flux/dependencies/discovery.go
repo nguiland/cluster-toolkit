@@ -15,12 +15,12 @@ const (
 	labelKustomizationNamespace = "kustomize.toolkit.fluxcd.io/namespace"
 )
 
-type dependencyReader func(context.Context, resource.Reference) ([]byte, bool, error)
+type reader func(context.Context, resource.Reference) ([]byte, bool, error)
 
 func discover(
 	ctx context.Context,
 	roots []resource.Reference,
-	read dependencyReader,
+	read reader,
 ) (graph, []resource.Reference, error) {
 	d := discovery{
 		read:  read,
@@ -39,7 +39,7 @@ func discover(
 }
 
 type discovery struct {
-	read    dependencyReader
+	read    reader
 	graph   graph
 	seen    map[resource.Reference]bool
 	missing []resource.Reference

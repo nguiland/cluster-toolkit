@@ -98,7 +98,7 @@ func TestDiscoverDependencies_ReferencesAreDeclared_BuildOrderedGraph(t *testing
 		values:        "",
 		settings:      "",
 	}
-	graph, missing, err := discover(context.Background(), []resource.Reference{kustomization, release}, fakeDependencyReader(objects))
+	graph, missing, err := discover(context.Background(), []resource.Reference{kustomization, release}, fakeReader(objects))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestDiscoverDependencies_CycleAndMissingNodeExist_ReportCycle(t *testing.T)
 		a: `{"spec":{"sourceRef":{"kind":"GitRepository","name":"missing"},"dependsOn":[{"name":"b"}]}}`,
 		b: `{"spec":{"sourceRef":{"kind":"GitRepository","name":"missing"},"dependsOn":[{"name":"a"}]}}`,
 	}
-	_, _, err := discover(context.Background(), []resource.Reference{a}, fakeDependencyReader(objects))
+	_, _, err := discover(context.Background(), []resource.Reference{a}, fakeReader(objects))
 	if err == nil || !strings.Contains(err.Error(), "Flux dependency cycle") ||
 		!strings.Contains(err.Error(), a.String()) || !strings.Contains(err.Error(), b.String()) {
 		t.Fatalf("error = %v, want cycle identifying both resources", err)
@@ -145,7 +145,7 @@ func TestDiscoverDependencies_CycleAndMissingNodeExist_ReportCycle(t *testing.T)
 
 func TestDiscoverDependencies_DependencyIsMissingOrAPIFails_DistinguishThem(t *testing.T) {
 	root := resource.NewReference("local", "missing", resource.KindKustomization)
-	_, missing, err := discover(context.Background(), []resource.Reference{root}, fakeDependencyReader(nil))
+	_, missing, err := discover(context.Background(), []resource.Reference{root}, fakeReader(nil))
 	if err != nil || len(missing) != 1 || missing[0] != root {
 		t.Fatalf("missing = %v, error = %v", missing, err)
 	}
@@ -272,7 +272,7 @@ func TestDeclaredDependencies_JSONIsInvalid_ReturnDecodeError(t *testing.T) {
 	}
 }
 
-func fakeDependencyReader(objects map[resource.Reference]string) dependencyReader {
+func fakeReader(objects map[resource.Reference]string) reader {
 	return func(_ context.Context, ref resource.Reference) ([]byte, bool, error) {
 		content, ok := objects[ref]
 		return []byte(content), ok, nil
