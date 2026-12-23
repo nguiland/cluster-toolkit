@@ -110,7 +110,7 @@ func TestDependents_NamespacesAreDuplicatedOrCrossReferenced_ListOnceAndFollowDe
 	}
 }
 
-func TestDependents_SearchNamespaceIsBlank_ReturnErrorBeforeQuery(t *testing.T) {
+func TestDependents_SearchNamespaceIsBlank_ReturnError(t *testing.T) {
 	client := New(execx.Runner{Kubectl: filepath.Join(t.TempDir(), "missing-kubectl")})
 	target := resource.NewReference("platform", "forgejo", resource.KindHelmRelease)
 	for _, namespace := range []string{"", " \t\n", "\u00a0"} {
@@ -170,7 +170,7 @@ func TestDependents_TargetKindIsUnsupported_ReturnError(t *testing.T) {
 	}
 }
 
-func TestDependents_KustomizationSearchNamespaceIsBlank_ReturnErrorBeforeQuery(t *testing.T) {
+func TestDependents_KustomizationSearchNamespaceIsBlank_ReturnError(t *testing.T) {
 	client := New(execx.Runner{Kubectl: filepath.Join(t.TempDir(), "missing-kubectl")})
 	target := resource.NewReference("platform", "root", resource.KindKustomization)
 	_, err := client.Dependents(context.Background(), target, "local", " ")

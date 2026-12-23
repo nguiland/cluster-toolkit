@@ -16,7 +16,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 )
 
-func TestDeploy_RequiredValuesAreEmptyOrWhitespace_ReturnErrorBeforePreparingEnvironment(t *testing.T) {
+func TestDeploy_RequiredValuesAreEmptyOrWhitespace_ReturnError(t *testing.T) {
 	tests := []struct {
 		name        string
 		environment string
@@ -100,7 +100,7 @@ esac
 	}
 }
 
-func TestPrepareEnvironment_LocalProviderIsUnsupported_ReturnErrorBeforeWaitingForNamespace(t *testing.T) {
+func TestPrepareEnvironment_LocalProviderIsUnsupported_ReturnError(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	orchestrator := Orchestrator{cfg: config.Config{LocalClusterProvider: "kind"}}
