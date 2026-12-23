@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.2](https://github.com/nguiland/cluster-toolkit/compare/v0.1.1...v0.1.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **internal:** correct reconciliation and improve discovery status ([940f6af](https://github.com/nguiland/cluster-toolkit/commit/940f6af99a0e8082d39176488ffd3638851df0fc))
+* **internal:** handle setup and deployment arguments ([7bb4174](https://github.com/nguiland/cluster-toolkit/commit/7bb41749b6b928026adccf635a1f4ee19fb89720))
+
+
+### Performance Improvements
+
+* **deploy:** publish Forgejo dependent artifacts concurrently ([71b80f7](https://github.com/nguiland/cluster-toolkit/commit/71b80f7030d2bf03f9eee12fa82d96c591b0e8e7))
+
 ## [0.1.1](https://github.com/nguiland/cluster-toolkit/compare/v0.1.0...v0.1.1) (2026-12-21)
 
 
