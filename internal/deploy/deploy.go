@@ -55,11 +55,6 @@ func (o Orchestrator) Deploy(ctx context.Context, environment, namespace string)
 		return err
 	}
 
-	ref := resource.NewReference(namespace, infra.KustomizationCommon, resource.KindKustomization)
-	if err := o.Flux.Ensure(ctx, ref, timeoutDeploymentWait, false); err != nil {
-		return err
-	}
-
 	if portforward.Enabled(o.cfg, environment) {
 		if err := (portforward.Manager{Runner: o.Runner}).Detach(
 			ctx,
