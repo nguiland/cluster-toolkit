@@ -3,11 +3,9 @@ package dependencies
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/nguiland/cluster-toolkit/internal/flux/object"
@@ -15,20 +13,6 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 	"github.com/nguiland/cluster-toolkit/internal/waiter"
 )
-
-const (
-	labelKustomizationName      = "kustomize.toolkit.fluxcd.io/name"
-	labelKustomizationNamespace = "kustomize.toolkit.fluxcd.io/namespace"
-	concurrencyDependencyWait   = 4
-)
-
-type snapshot struct {
-	uid            string
-	generation     int64
-	ownerName      string
-	ownerNamespace string
-	existenceOnly  bool
-}
 
 // Wait discovers and waits for the target, its managing Kustomization,
 // and their supported dependencies. The managing Kustomization is identified by
@@ -198,23 +182,6 @@ func (c Coordinator) readForDiscovery(
 	return raw, found, nil
 }
 
-func (c Coordinator) readWithSnapshot(
-	ctx context.Context,
-	ref resource.Reference,
-	snapshots map[resource.Reference]snapshot,
-) ([]byte, bool, error) {
-	raw, found, err := object.Read(ctx, c.Runner, ref)
-	if err != nil || !found || ref.Kind == resource.KindSecret || ref.Kind == resource.KindConfigMap {
-		return raw, found, err
-	}
-	snapshot, err := readSnapshot(ref, raw)
-	if err != nil {
-		return nil, false, err
-	}
-	snapshots[ref] = snapshot
-	return raw, true, nil
-}
-
 func discoveryError(target resource.Reference, missing []resource.Reference, err error) error {
 	if len(missing) == 0 {
 		return fmt.Errorf("Unable to discover dependencies for %s: %w", target, err)
@@ -319,99 +286,4 @@ func (c Coordinator) wait(ctx context.Context, ref resource.Reference, timeout s
 			return object.Ready(ref, raw)
 		},
 	)
-}
-
-func readSnapshot(ref resource.Reference, raw []byte) (snapshot, error) {
-	var state object.State
-	if err := json.Unmarshal(raw, &state); err != nil {
-		return snapshot{}, fmt.Errorf("Unable to parse %s: %w", ref, err)
-	}
-	if state.Metadata.UID == "" || state.Metadata.Generation == 0 {
-		return snapshot{}, fmt.Errorf("Missing identity or generation for dependency %s", ref)
-	}
-	result := snapshot{
-		uid:           string(state.Metadata.UID),
-		generation:    state.Metadata.Generation,
-		existenceOnly: object.IsOCIHelmRepository(ref, state.Spec.Type),
-	}
-	if ref.Kind == resource.KindHelmRelease {
-		result.ownerName = state.Metadata.Labels[labelKustomizationName]
-		result.ownerNamespace = state.Metadata.Labels[labelKustomizationNamespace]
-	}
-	return result, nil
-}
-
-func checkSnapshot(ref resource.Reference, raw []byte, expected snapshot) error {
-	actual, err := readSnapshot(ref, raw)
-	if err != nil {
-		return err
-	}
-	if actual != expected {
-		return fmt.Errorf("Dependency %s changed during discovery or waiting; retry deployment", ref)
-	}
-	return nil
-}
-
-func waitLevels(
-	ctx context.Context,
-	levels [][]resource.Reference,
-	wait func(context.Context, resource.Reference) error,
-) error {
-	for _, level := range levels {
-		if err := waitLevel(ctx, level, wait); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func waitLevel(
-	ctx context.Context,
-	level []resource.Reference,
-	wait func(context.Context, resource.Reference) error,
-) error {
-	for start := 0; start < len(level); start += concurrencyDependencyWait {
-		end := min(start+concurrencyDependencyWait, len(level))
-		if err := waitBatch(ctx, level[start:end], wait); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func waitBatch(
-	ctx context.Context,
-	refs []resource.Reference,
-	wait func(context.Context, resource.Reference) error,
-) error {
-	groupCtx, cancel := context.WithCancel(ctx)
-	errs := make([]error, len(refs))
-	var workers sync.WaitGroup
-	for i, ref := range refs {
-		workers.Add(1)
-		go func(i int, ref resource.Reference) {
-			defer workers.Done()
-			if err := wait(groupCtx, ref); err != nil {
-				errs[i] = fmt.Errorf("Unable to wait for dependency %s: %w", ref, err)
-				cancel()
-			}
-		}(i, ref)
-	}
-	workers.Wait()
-	cancel()
-	return batchError(errs)
-}
-
-func batchError(errs []error) error {
-	for _, err := range errs {
-		if err != nil && !errors.Is(err, context.Canceled) {
-			return err
-		}
-	}
-	for _, err := range errs {
-		if err != nil {
-			return err
-		}
-	}
-	return nil
 }
