@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.3](https://github.com/nguiland/cluster-toolkit/compare/v0.1.2...v0.1.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **waiter:** restart completed tasks when reused ([95eeccf](https://github.com/nguiland/cluster-toolkit/commit/95eeccff3cf63e12d7e03cb2c8d3a9cff983bf63))
+
 ## [0.1.2](https://github.com/nguiland/cluster-toolkit/compare/v0.1.1...v0.1.2) (2026-12-23)
 
 
