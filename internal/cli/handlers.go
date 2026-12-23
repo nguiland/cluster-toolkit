@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/nguiland/cluster-toolkit/internal/config"
 	"github.com/nguiland/cluster-toolkit/internal/deploy"
@@ -62,11 +63,21 @@ func setupCluster(
 		return fmt.Errorf("Usage: nguiland setup <cluster> <branch>")
 	}
 
-	if err := system.Run(ctx, cfg, runner, args[0], args[1]); err != nil {
+	cluster := strings.TrimSpace(args[0])
+	if cluster == "" {
+		return fmt.Errorf("A cluster is required")
+	}
+
+	branch := strings.TrimSpace(args[1])
+	if branch == "" {
+		return fmt.Errorf("A branch is required")
+	}
+
+	if err := system.Run(ctx, cfg, runner, cluster, branch); err != nil {
 		return err
 	}
 
-	return deploy.New(cfg, runner).Deploy(ctx, args[0], args[0])
+	return deploy.New(cfg, runner).Deploy(ctx, cluster, cluster)
 }
 
 func installService(

@@ -18,6 +18,8 @@ Run commands from the extracted root directory:
 
 `teardown` and `reset-kubeadm` are destructive operations. `setup` prompts before using the configured SOPS age key.
 
+Leading and trailing whitespace is removed from deployment environment and namespace arguments and setup cluster and branch arguments.
+
 ## Forgejo dependency waits
 
 During deployment, the toolkit discovers Forgejo's declared Flux dependencies from the cluster. It starts with the `forgejo-releases` Kustomization until the HelmRelease exists, then uses its Flux ownership labels. It follows Kustomization and HelmRelease `dependsOn`, Flux source references, required `valuesFrom` and `postBuild.substituteFrom`, and supported source and decryption Secret references. Optional references and implicit dependencies inside charts or manifests are not discovered; referenced Secret and ConfigMap contents and keys are not checked.

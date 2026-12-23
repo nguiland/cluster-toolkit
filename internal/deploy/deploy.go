@@ -13,9 +13,16 @@ import (
 )
 
 func (o Orchestrator) Deploy(ctx context.Context, environment, namespace string) (result error) {
-	if strings.TrimSpace(environment) == "" || strings.TrimSpace(namespace) == "" {
-		return fmt.Errorf("Both an environment and a namespace are required")
+	environment = strings.TrimSpace(environment)
+	if environment == "" {
+		return fmt.Errorf("An environment is required")
 	}
+
+	namespace = strings.TrimSpace(namespace)
+	if namespace == "" {
+		return fmt.Errorf("A namespace is required")
+	}
+
 	if strings.TrimSpace(o.cfg.BootstrapNamespace) == "" {
 		return fmt.Errorf("A bootstrap namespace is required")
 	}

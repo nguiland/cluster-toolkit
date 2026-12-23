@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/nguiland/cluster-toolkit/internal/config"
 	"github.com/nguiland/cluster-toolkit/internal/execx"
@@ -23,10 +24,10 @@ func TestDeploy_RequiredValuesAreEmptyOrWhitespace_ReturnErrorBeforePreparingEnv
 		bootstrap   string
 		want        string
 	}{
-		{"empty environment", "", "local", "platform", "Both an environment and a namespace are required"},
-		{"whitespace environment", " \t", "local", "platform", "Both an environment and a namespace are required"},
-		{"empty namespace", "local", "", "platform", "Both an environment and a namespace are required"},
-		{"whitespace namespace", "local", " \t", "platform", "Both an environment and a namespace are required"},
+		{"empty environment", "", "local", "platform", "An environment is required"},
+		{"whitespace environment", " \t", "local", "platform", "An environment is required"},
+		{"empty namespace", "local", "", "platform", "A namespace is required"},
+		{"whitespace namespace", "local", " \t", "platform", "A namespace is required"},
 		{"empty bootstrap namespace", "local", "local", "", "A bootstrap namespace is required"},
 		{"whitespace bootstrap namespace", "local", "local", " \t", "A bootstrap namespace is required"},
 	}
@@ -40,6 +41,62 @@ func TestDeploy_RequiredValuesAreEmptyOrWhitespace_ReturnErrorBeforePreparingEnv
 				t.Fatalf("Deploy() error = %v, want %q", err, tt.want)
 			}
 		})
+	}
+}
+
+func TestDeploy_NamespaceHasSurroundingWhitespace_TrimBeforeUse(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("test kubectl uses a shell script")
+	}
+	dir := t.TempDir()
+	t.Setenv("DEPLOY_TRIM_TEST_DIR", dir)
+	script := `#!/bin/sh
+printf '%s\n' "$*" >> "$DEPLOY_TRIM_TEST_DIR/args"
+case "$1/$2/$3" in
+  get/kustomization/namespace)
+    printf '%s\n' '{"status":{"conditions":[{"type":"Ready","status":"True"}]}}' ;;
+  get/kustomization/common)
+    case "$*" in
+      *"-o json"*)
+        stamp=$(cat "$DEPLOY_TRIM_TEST_DIR/stamp")
+        printf '{"metadata":{"generation":1,"annotations":{"reconcile.fluxcd.io/requestedAt":"%s"}},"status":{"observedGeneration":1,"lastHandledReconcileAt":"%s","conditions":[{"type":"Ready","status":"True"}]}}\n' "$stamp" "$stamp" ;;
+      *) printf '%s\n' 'kustomization/common' ;;
+    esac ;;
+  annotate/kustomization/common)
+    printf '%s' "${6#*=}" > "$DEPLOY_TRIM_TEST_DIR/stamp" ;;
+  get/helmrelease/-n)
+    if [ "$4" = local ]; then
+      printf '%s\n' '{"items":[]}'
+    else
+      echo "stop after namespace checks" >&2
+      exit 1
+    fi ;;
+  get/secret/forgejo-docker-config) exit 1 ;;
+  *) echo "unexpected request $*" >&2; exit 1 ;;
+esac
+`
+	path := filepath.Join(dir, "kubectl")
+	if err := os.WriteFile(path, []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
+	orchestrator := New(config.Config{BootstrapNamespace: "platform"}, execx.Runner{Kubectl: path})
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	err := orchestrator.Deploy(ctx, " int ", " local\n")
+	if err == nil || !strings.Contains(err.Error(), "Unable to list HelmReleases in platform") {
+		t.Fatalf("Deploy() error = %v, want the test query error for platform", err)
+	}
+	args, err := os.ReadFile(filepath.Join(dir, "args"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		"get kustomization common -n local",
+		"get helmrelease -n platform -o json",
+	} {
+		if !strings.Contains(string(args), want+"\n") {
+			t.Errorf("kubectl requests = %q, want %q", args, want)
+		}
 	}
 }
 
