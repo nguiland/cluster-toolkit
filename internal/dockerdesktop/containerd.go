@@ -16,7 +16,7 @@ func (d DockerDesktop) installRegistryTrust(ctx context.Context) error {
 	cert, err := kubectl.Get(
 		ctx,
 		d.Runner,
-		resource.TypeSecret,
+		resource.KindSecret,
 		infra.SecretRootCAPublic,
 		kubectl.OptionNamespace,
 		infra.NamespaceCertManager,

@@ -27,7 +27,7 @@ func (r Runner) WaitTask(
 		TaskName: taskName,
 	}
 
-	ref := resource.NewReference(key.Namespace, key.Name, resource.TypePipelineRun)
+	ref := resource.NewReference(key.Namespace, key.Name, resource.KindPipelineRun)
 
 	err := w.Wait(
 		ctx,
@@ -51,7 +51,7 @@ func (r Runner) logFailureDetails(key types.NamespacedName) {
 	details, err := kubectl.Describe(
 		context.Background(),
 		r.Cmd,
-		resource.TypePipelineRun,
+		resource.KindPipelineRun,
 		key.Name,
 		kubectl.OptionNamespace,
 		key.Namespace,

@@ -22,7 +22,7 @@ func dependsOnReferences(ref resource.Reference, items []meta.DependencyReferenc
 		if namespace == "" {
 			namespace = ref.Namespace
 		}
-		dependency := resource.NewReference(namespace, item.Name, ref.Type)
+		dependency := resource.NewReference(namespace, item.Name, ref.Kind)
 		if !slices.Contains(dependencies, dependency) {
 			dependencies = append(dependencies, dependency)
 		}
@@ -31,7 +31,7 @@ func dependsOnReferences(ref resource.Reference, items []meta.DependencyReferenc
 }
 
 func declaredDependencies(ref resource.Reference, raw []byte) ([]resource.Reference, error) {
-	if ref.Type == resource.TypeSecret || ref.Type == resource.TypeConfigMap {
+	if ref.Kind == resource.KindSecret || ref.Kind == resource.KindConfigMap {
 		return nil, nil
 	}
 	collector := dependencyCollector{ref: ref}
@@ -55,23 +55,23 @@ func decodeAndCollect[T any](ref resource.Reference, raw []byte, collect func(T)
 }
 
 func (c *dependencyCollector) collect(raw []byte) error {
-	switch c.ref.Type {
-	case resource.TypeKustomization:
+	switch c.ref.Kind {
+	case resource.KindKustomization:
 		return decodeAndCollect(c.ref, raw, c.collectKustomization)
-	case resource.TypeHelmRelease:
+	case resource.KindHelmRelease:
 		return decodeAndCollect(c.ref, raw, c.collectHelmRelease)
-	case resource.TypeGitRepository:
+	case resource.KindGitRepository:
 		return decodeAndCollect(c.ref, raw, c.collectGitRepository)
-	case resource.TypeOCIRepository:
+	case resource.KindOCIRepository:
 		return decodeAndCollect(c.ref, raw, c.collectOCIRepository)
-	case resource.TypeHelmRepository:
+	case resource.KindHelmRepository:
 		return decodeAndCollect(c.ref, raw, c.collectHelmRepository)
-	case resource.TypeBucket:
+	case resource.KindBucket:
 		return decodeAndCollect(c.ref, raw, c.collectBucket)
-	case resource.TypeHelmChart:
+	case resource.KindHelmChart:
 		return decodeAndCollect(c.ref, raw, c.collectHelmChart)
 	default:
-		return fmt.Errorf("Unsupported dependency type %s", c.ref.Type)
+		return fmt.Errorf("Unsupported dependency kind %s", c.ref.Kind.Lower())
 	}
 }
 
@@ -168,7 +168,7 @@ func (c *dependencyCollector) addDependsOn(items []meta.DependencyReference) err
 func (c *dependencyCollector) addSecrets(items ...*meta.LocalObjectReference) error {
 	for _, item := range items {
 		if item != nil && item.Name != "" {
-			if err := c.add(resource.TypeSecret, item.Name, ""); err != nil {
+			if err := c.add(resource.KindSecret, item.Name, ""); err != nil {
 				return err
 			}
 		}
@@ -177,29 +177,17 @@ func (c *dependencyCollector) addSecrets(items ...*meta.LocalObjectReference) er
 }
 
 func (c *dependencyCollector) addKind(kind, name, namespace string) error {
-	var resourceType resource.Type
-	switch resource.Kind(kind) {
-	case resource.KindGitRepository:
-		resourceType = resource.TypeGitRepository
-	case resource.KindOCIRepository:
-		resourceType = resource.TypeOCIRepository
-	case resource.KindHelmRepository:
-		resourceType = resource.TypeHelmRepository
-	case resource.KindHelmChart:
-		resourceType = resource.TypeHelmChart
-	case resource.KindBucket:
-		resourceType = resource.TypeBucket
-	case resource.KindSecret:
-		resourceType = resource.TypeSecret
-	case resource.KindConfigMap:
-		resourceType = resource.TypeConfigMap
+	resourceKind := resource.Kind(kind)
+	switch resourceKind {
+	case resource.KindGitRepository, resource.KindOCIRepository, resource.KindHelmRepository,
+		resource.KindHelmChart, resource.KindBucket, resource.KindSecret, resource.KindConfigMap:
 	default:
 		return fmt.Errorf("Unsupported dependency kind %q referenced by %s", kind, c.ref)
 	}
-	return c.add(resourceType, name, namespace)
+	return c.add(resourceKind, name, namespace)
 }
 
-func (c *dependencyCollector) add(kind resource.Type, name, namespace string) error {
+func (c *dependencyCollector) add(kind resource.Kind, name, namespace string) error {
 	if name == "" {
 		return fmt.Errorf("Dependency of %s has no name", c.ref)
 	}

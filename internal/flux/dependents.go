@@ -32,39 +32,35 @@ type dependentList struct {
 // dependents among resources in the supplied namespaces. The target must be a
 // HelmRelease or Kustomization.
 func (c Client) Dependents(ctx context.Context, target resource.Reference, namespaces ...string) (DependentPlan, error) {
-	kind, err := dependentResourceKind(target.Type)
-	if err != nil {
+	if err := validateDependentKind(target.Kind); err != nil {
 		return DependentPlan{}, err
 	}
 	if target.Name == "" || target.Namespace == "" || len(namespaces) == 0 {
-		return DependentPlan{}, fmt.Errorf("A namespaced %s target and namespace scope are required", kind)
+		return DependentPlan{}, fmt.Errorf("A namespaced %s target and namespace scope are required", target.Kind)
 	}
 	for _, namespace := range namespaces {
 		if strings.TrimSpace(namespace) == "" {
-			return DependentPlan{}, fmt.Errorf("%s search namespace cannot be empty", kind)
+			return DependentPlan{}, fmt.Errorf("%s search namespace cannot be empty", target.Kind)
 		}
 	}
-	graph, err := c.collectDependencies(ctx, target.Type, kind, namespaces)
+	graph, err := c.collectDependencies(ctx, target.Kind, namespaces)
 	if err != nil {
 		return DependentPlan{}, err
 	}
 	return dependentPlan(target, graph)
 }
 
-func dependentResourceKind(resourceType resource.Type) (resource.Kind, error) {
-	switch resourceType {
-	case resource.TypeHelmRelease:
-		return resource.KindHelmRelease, nil
-	case resource.TypeKustomization:
-		return resource.KindKustomization, nil
+func validateDependentKind(kind resource.Kind) error {
+	switch kind {
+	case resource.KindHelmRelease, resource.KindKustomization:
+		return nil
 	default:
-		return "", fmt.Errorf("Unsupported Flux dependent resource type %q", resourceType)
+		return fmt.Errorf("Unsupported Flux dependent resource kind %q", kind.Lower())
 	}
 }
 
 func (c Client) collectDependencies(
 	ctx context.Context,
-	resourceType resource.Type,
 	kind resource.Kind,
 	namespaces []string,
 ) (dependencyGraph, error) {
@@ -75,7 +71,7 @@ func (c Client) collectDependencies(
 			continue
 		}
 		seen[namespace] = true
-		if err := c.addDependencies(ctx, namespace, resourceType, kind, graph); err != nil {
+		if err := c.addDependencies(ctx, namespace, kind, graph); err != nil {
 			return nil, err
 		}
 	}
@@ -85,11 +81,10 @@ func (c Client) collectDependencies(
 func (c Client) addDependencies(
 	ctx context.Context,
 	namespace string,
-	resourceType resource.Type,
 	kind resource.Kind,
 	graph dependencyGraph,
 ) error {
-	raw, err := kubectl.Get(ctx, c.Runner, resourceType,
+	raw, err := kubectl.Get(ctx, c.Runner, kind,
 		kubectl.OptionNamespace, namespace, kubectl.OptionOutput, kubectl.OutputJSON)
 	if err != nil {
 		return fmt.Errorf("Unable to list %ss in %s: %w", kind, namespace, err)
@@ -102,7 +97,7 @@ func (c Client) addDependencies(
 		if item.Metadata.Name == "" || item.Metadata.Namespace != namespace {
 			return fmt.Errorf("Invalid %s identity in namespace %s", kind, namespace)
 		}
-		ref := resource.NewReference(namespace, item.Metadata.Name, resourceType)
+		ref := resource.NewReference(namespace, item.Metadata.Name, kind)
 		dependencies, err := dependsOnReferences(ref, item.Spec.DependsOn)
 		if err != nil {
 			return err

@@ -36,7 +36,7 @@ func (o Orchestrator) Deploy(ctx context.Context, environment, namespace string)
 		}
 	}()
 
-	forgejo := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejo, resource.TypeHelmRelease)
+	forgejo := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejo, resource.KindHelmRelease)
 	var err error
 	state.dependentSuspension, err = o.Flux.SuspendDependents(ctx, forgejo, state.namespace, state.bootstrapNamespace)
 	if err != nil {
@@ -55,7 +55,7 @@ func (o Orchestrator) Deploy(ctx context.Context, environment, namespace string)
 		return err
 	}
 
-	ref := resource.NewReference(namespace, infra.KustomizationCommon, resource.TypeKustomization)
+	ref := resource.NewReference(namespace, infra.KustomizationCommon, resource.KindKustomization)
 	if err := o.Flux.Ensure(ctx, ref, timeoutDeploymentWait, false); err != nil {
 		return err
 	}

@@ -141,7 +141,7 @@ func reportMissingResources(
 	}
 
 	detail := "discovering Flux dependencies"
-	targetDescription := fmt.Sprintf("%s/%s in namespace %s", target.Type, target.Name, target.Namespace)
+	targetDescription := fmt.Sprintf("%s/%s in namespace %s", target.Kind.Lower(), target.Name, target.Namespace)
 	message := "No currently discovered resources are missing for " + targetDescription
 	if missing != "" {
 		detail = "waiting for missing resources: " + missing
@@ -216,7 +216,7 @@ func (c Client) readDependencyWithSnapshot(
 	snapshots map[resource.Reference]dependencySnapshot,
 ) ([]byte, bool, error) {
 	raw, found, err := c.readDependency(ctx, ref)
-	if err != nil || !found || ref.Type == resource.TypeSecret || ref.Type == resource.TypeConfigMap {
+	if err != nil || !found || ref.Kind == resource.KindSecret || ref.Kind == resource.KindConfigMap {
 		return raw, found, err
 	}
 	snapshot, err := readSnapshot(ref, raw)
@@ -307,13 +307,13 @@ func (c Client) targetOwner(
 
 func (c Client) readDependency(ctx context.Context, ref resource.Reference) ([]byte, bool, error) {
 	output := kubectl.OutputJSON
-	if ref.Type == resource.TypeSecret || ref.Type == resource.TypeConfigMap {
+	if ref.Kind == resource.KindSecret || ref.Kind == resource.KindConfigMap {
 		output = "name"
 	}
 	raw, err := kubectl.Get(
 		ctx,
 		c.Runner,
-		ref.Type,
+		ref.Kind,
 		ref.Name,
 		kubectl.OptionNamespace, ref.Namespace,
 		kubectl.OptionIgnoreNotFound,
@@ -330,13 +330,13 @@ func (c Client) readDependency(ctx context.Context, ref resource.Reference) ([]b
 
 func (c Client) waitDependency(ctx context.Context, ref resource.Reference, timeout string, snapshot dependencySnapshot) error {
 	description := resource.DescriptionToBeReady
-	if ref.Type == resource.TypeSecret || ref.Type == resource.TypeConfigMap || snapshot.existenceOnly {
+	if ref.Kind == resource.KindSecret || ref.Kind == resource.KindConfigMap || snapshot.existenceOnly {
 		description = resource.DescriptionToExist
 	}
 	return waiter.PollCondition(
 		ctx,
 		ref.String(),
-		fmt.Sprintf(waiter.FormatWaitMessage, ref.Type, ref.Name, description, ref.Namespace),
+		fmt.Sprintf(waiter.FormatWaitMessage, ref.Kind.Lower(), ref.Name, description, ref.Namespace),
 		fmt.Sprintf(waiter.FormatWaitDetail, description, ref.Namespace),
 		timeout,
 		intervalDefaultPoll,
@@ -345,7 +345,7 @@ func (c Client) waitDependency(ctx context.Context, ref resource.Reference, time
 			if err != nil {
 				return false, fmt.Errorf("Unable to check %s: %w", ref, err)
 			}
-			if !found || ref.Type == resource.TypeSecret || ref.Type == resource.TypeConfigMap {
+			if !found || ref.Kind == resource.KindSecret || ref.Kind == resource.KindConfigMap {
 				return found, nil
 			}
 			if err := checkSnapshot(ref, raw, snapshot); err != nil {
@@ -369,7 +369,7 @@ func readSnapshot(ref resource.Reference, raw []byte) (dependencySnapshot, error
 		generation:    object.Metadata.Generation,
 		existenceOnly: isOCIHelmRepository(ref, object.Spec.Type),
 	}
-	if ref.Type == resource.TypeHelmRelease {
+	if ref.Kind == resource.KindHelmRelease {
 		snapshot.ownerName = object.Metadata.Labels[labelKustomizationName]
 		snapshot.ownerNamespace = object.Metadata.Labels[labelKustomizationNamespace]
 	}
@@ -409,7 +409,7 @@ func dependencyReady(ref resource.Reference, raw []byte) (bool, error) {
 }
 
 func isOCIHelmRepository(ref resource.Reference, sourceType string) bool {
-	return ref.Type == resource.TypeHelmRepository && sourceType == "oci"
+	return ref.Kind == resource.KindHelmRepository && sourceType == "oci"
 }
 
 func waitDependencyLevels(

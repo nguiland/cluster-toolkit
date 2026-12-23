@@ -41,9 +41,9 @@ func TestReportMissingResources_MissingSetChanges_ReportProgress(t *testing.T) {
 	monitor := waiter.NewMonitor(true)
 	ctx := waiter.WithMonitor(context.Background(), monitor)
 	monitor.Begin("discovery", "discovering Flux dependencies")
-	a := resource.NewReference("local", "a", resource.TypeSecret)
-	b := resource.NewReference("local", "b", resource.TypeConfigMap)
-	release := resource.NewReference("platform", "forgejo", resource.TypeHelmRelease)
+	a := resource.NewReference("local", "a", resource.KindSecret)
+	b := resource.NewReference("local", "b", resource.KindConfigMap)
+	release := resource.NewReference("platform", "forgejo", resource.KindHelmRelease)
 	var previous string
 	for _, refs := range [][]resource.Reference{
 		nil, {b, a}, {a, b}, {b}, nil, nil,
@@ -83,15 +83,15 @@ func TestReportMissingResources_MissingSetChanges_ReportProgress(t *testing.T) {
 }
 
 func TestDiscoverDependencies_ReferencesAreDeclared_BuildOrderedGraph(t *testing.T) {
-	kustomization := resource.NewReference("local", "forgejo-releases", resource.TypeKustomization)
-	prerequisite := resource.NewReference("local", "keycloak", resource.TypeKustomization)
-	release := resource.NewReference("platform", "forgejo", resource.TypeHelmRelease)
-	dependency := resource.NewReference("platform", "keycloak", resource.TypeHelmRelease)
-	git := resource.NewReference("local", "releases", resource.TypeGitRepository)
-	chart := resource.NewReference("platform", "forgejo", resource.TypeOCIRepository)
-	ssh := resource.NewReference("local", "ssh", resource.TypeSecret)
-	values := resource.NewReference("platform", "forgejo-values", resource.TypeSecret)
-	settings := resource.NewReference("local", "settings", resource.TypeConfigMap)
+	kustomization := resource.NewReference("local", "forgejo-releases", resource.KindKustomization)
+	prerequisite := resource.NewReference("local", "keycloak", resource.KindKustomization)
+	release := resource.NewReference("platform", "forgejo", resource.KindHelmRelease)
+	dependency := resource.NewReference("platform", "keycloak", resource.KindHelmRelease)
+	git := resource.NewReference("local", "releases", resource.KindGitRepository)
+	chart := resource.NewReference("platform", "forgejo", resource.KindOCIRepository)
+	ssh := resource.NewReference("local", "ssh", resource.KindSecret)
+	values := resource.NewReference("platform", "forgejo-values", resource.KindSecret)
+	settings := resource.NewReference("local", "settings", resource.KindConfigMap)
 
 	objects := map[resource.Reference]string{
 		kustomization: `{"spec":{"sourceRef":{"kind":"GitRepository","name":"releases"},"dependsOn":[{"name":"keycloak"}],"postBuild":{"substituteFrom":[{"kind":"ConfigMap","name":"settings"},{"kind":"Secret","name":"optional","optional":true}]}}}`,
@@ -136,8 +136,8 @@ func TestDiscoverDependencies_ReferencesAreDeclared_BuildOrderedGraph(t *testing
 }
 
 func TestDiscoverDependencies_CycleAndMissingNodeExist_ReportCycle(t *testing.T) {
-	a := resource.NewReference("local", "a", resource.TypeKustomization)
-	b := resource.NewReference("local", "b", resource.TypeKustomization)
+	a := resource.NewReference("local", "a", resource.KindKustomization)
+	b := resource.NewReference("local", "b", resource.KindKustomization)
 	objects := map[resource.Reference]string{
 		a: `{"spec":{"sourceRef":{"kind":"GitRepository","name":"missing"},"dependsOn":[{"name":"b"}]}}`,
 		b: `{"spec":{"sourceRef":{"kind":"GitRepository","name":"missing"},"dependsOn":[{"name":"a"}]}}`,
@@ -150,7 +150,7 @@ func TestDiscoverDependencies_CycleAndMissingNodeExist_ReportCycle(t *testing.T)
 }
 
 func TestDiscoverDependencies_DependencyIsMissingOrAPIFails_DistinguishThem(t *testing.T) {
-	root := resource.NewReference("local", "missing", resource.TypeKustomization)
+	root := resource.NewReference("local", "missing", resource.KindKustomization)
 	_, missing, err := discoverDependencies(context.Background(), []resource.Reference{root}, fakeDependencyReader(nil))
 	if err != nil || len(missing) != 1 || missing[0] != root {
 		t.Fatalf("missing = %v, error = %v", missing, err)
@@ -166,7 +166,7 @@ func TestDiscoverDependencies_DependencyIsMissingOrAPIFails_DistinguishThem(t *t
 }
 
 func TestDeclaredDependencies_CustomReadinessExpressionIsProvided_ReturnError(t *testing.T) {
-	for _, kind := range []resource.Type{resource.TypeKustomization, resource.TypeHelmRelease} {
+	for _, kind := range []resource.Kind{resource.KindKustomization, resource.KindHelmRelease} {
 		ref := resource.NewReference("local", "a", kind)
 		_, err := declaredDependencies(ref, []byte(`{"spec":{"dependsOn":[{"name":"b","readyExpr":"true"}]}}`))
 		if err == nil || !strings.Contains(err.Error(), "readiness expressions") {
@@ -178,71 +178,71 @@ func TestDeclaredDependencies_CustomReadinessExpressionIsProvided_ReturnError(t 
 func TestDeclaredDependencies_ResourceReferencesAreProvided_CollectRequiredReferences(t *testing.T) {
 	tests := []struct {
 		name string
-		kind resource.Type
+		kind resource.Kind
 		raw  string
 		want []resource.Reference
 	}{
 		{
-			"kustomization", resource.TypeKustomization,
+			"kustomization", resource.KindKustomization,
 			`{"spec":{"sourceRef":{"kind":"GitRepository","name":"source","namespace":"shared"},"decryption":{"secretRef":{"name":"sops"}},"postBuild":{"substituteFrom":[{"kind":"ConfigMap","name":"config"},{"kind":"Secret","name":"ignored","optional":true}]}}}`,
 			[]resource.Reference{
-				resource.NewReference("shared", "source", resource.TypeGitRepository),
-				resource.NewReference("local", "config", resource.TypeConfigMap),
-				resource.NewReference("local", "sops", resource.TypeSecret),
+				resource.NewReference("shared", "source", resource.KindGitRepository),
+				resource.NewReference("local", "config", resource.KindConfigMap),
+				resource.NewReference("local", "sops", resource.KindSecret),
 			},
 		},
 		{
-			"helm chart template", resource.TypeHelmRelease,
+			"helm chart template", resource.KindHelmRelease,
 			`{"spec":{"chart":{"spec":{"sourceRef":{"kind":"HelmRepository","name":"charts","namespace":"shared"}}},"valuesFrom":[{"kind":"Secret","name":"values"},{"kind":"ConfigMap","name":"ignored","optional":true}]}}`,
 			[]resource.Reference{
-				resource.NewReference("shared", "charts", resource.TypeHelmRepository),
-				resource.NewReference("local", "values", resource.TypeSecret),
+				resource.NewReference("shared", "charts", resource.KindHelmRepository),
+				resource.NewReference("local", "values", resource.KindSecret),
 			},
 		},
 		{
-			"helm chart reference", resource.TypeHelmRelease,
+			"helm chart reference", resource.KindHelmRelease,
 			`{"spec":{"chartRef":{"kind":"OCIRepository","name":"chart","namespace":"shared"}}}`,
-			[]resource.Reference{resource.NewReference("shared", "chart", resource.TypeOCIRepository)},
+			[]resource.Reference{resource.NewReference("shared", "chart", resource.KindOCIRepository)},
 		},
 		{
-			"git repository", resource.TypeGitRepository,
+			"git repository", resource.KindGitRepository,
 			`{"spec":{"secretRef":{"name":"auth"},"verify":{"secretRef":{"name":"verify"}}}}`,
 			[]resource.Reference{
-				resource.NewReference("local", "auth", resource.TypeSecret),
-				resource.NewReference("local", "verify", resource.TypeSecret),
+				resource.NewReference("local", "auth", resource.KindSecret),
+				resource.NewReference("local", "verify", resource.KindSecret),
 			},
 		},
 		{
-			"oci repository", resource.TypeOCIRepository,
+			"oci repository", resource.KindOCIRepository,
 			`{"spec":{"secretRef":{"name":"auth"},"certSecretRef":{"name":"cert"},"verify":{"secretRef":{"name":"verify"}}}}`,
 			[]resource.Reference{
-				resource.NewReference("local", "auth", resource.TypeSecret),
-				resource.NewReference("local", "cert", resource.TypeSecret),
-				resource.NewReference("local", "verify", resource.TypeSecret),
+				resource.NewReference("local", "auth", resource.KindSecret),
+				resource.NewReference("local", "cert", resource.KindSecret),
+				resource.NewReference("local", "verify", resource.KindSecret),
 			},
 		},
 		{
-			"helm repository", resource.TypeHelmRepository,
+			"helm repository", resource.KindHelmRepository,
 			`{"spec":{"secretRef":{"name":"auth"},"certSecretRef":{"name":"cert"}}}`,
 			[]resource.Reference{
-				resource.NewReference("local", "auth", resource.TypeSecret),
-				resource.NewReference("local", "cert", resource.TypeSecret),
+				resource.NewReference("local", "auth", resource.KindSecret),
+				resource.NewReference("local", "cert", resource.KindSecret),
 			},
 		},
 		{
-			"bucket", resource.TypeBucket,
+			"bucket", resource.KindBucket,
 			`{"spec":{"secretRef":{"name":"auth"},"certSecretRef":{"name":"cert"}}}`,
 			[]resource.Reference{
-				resource.NewReference("local", "auth", resource.TypeSecret),
-				resource.NewReference("local", "cert", resource.TypeSecret),
+				resource.NewReference("local", "auth", resource.KindSecret),
+				resource.NewReference("local", "cert", resource.KindSecret),
 			},
 		},
 		{
-			"helm chart", resource.TypeHelmChart,
+			"helm chart", resource.KindHelmChart,
 			`{"spec":{"sourceRef":{"kind":"HelmRepository","name":"charts"}}}`,
-			[]resource.Reference{resource.NewReference("local", "charts", resource.TypeHelmRepository)},
+			[]resource.Reference{resource.NewReference("local", "charts", resource.KindHelmRepository)},
 		},
-		{"optional fields absent", resource.TypeOCIRepository, `{"spec":{}}`, nil},
+		{"optional fields absent", resource.KindOCIRepository, `{"spec":{}}`, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -261,7 +261,7 @@ func TestDeclaredDependencies_ResourceIsInvalid_ReturnError(t *testing.T) {
 		`{"spec":{"chartRef":{"kind":"Unsupported","name":"chart"}}}`,
 		`{"spec":`,
 	} {
-		ref := resource.NewReference("local", "example", resource.TypeHelmRelease)
+		ref := resource.NewReference("local", "example", resource.KindHelmRelease)
 		if _, err := declaredDependencies(ref, []byte(raw)); err == nil {
 			t.Errorf("expected error for %s", raw)
 		}
@@ -269,7 +269,7 @@ func TestDeclaredDependencies_ResourceIsInvalid_ReturnError(t *testing.T) {
 }
 
 func TestDeclaredDependencies_JSONIsInvalid_ReturnDecodeError(t *testing.T) {
-	ref := resource.NewReference("local", "example", resource.TypeHelmRelease)
+	ref := resource.NewReference("local", "example", resource.KindHelmRelease)
 	_, err := declaredDependencies(ref, []byte(`{"spec":`))
 	var syntaxErr *json.SyntaxError
 	if err == nil || !strings.HasPrefix(err.Error(), "Unable to decode Flux resource "+ref.String()+": ") ||
@@ -279,7 +279,7 @@ func TestDeclaredDependencies_JSONIsInvalid_ReturnDecodeError(t *testing.T) {
 }
 
 func TestDependencyReady_StatusIsStaleOrNotReady_RequireCurrentReadyStatus(t *testing.T) {
-	ref := resource.NewReference("platform", "forgejo", resource.TypeHelmRelease)
+	ref := resource.NewReference("platform", "forgejo", resource.KindHelmRelease)
 	for _, tt := range []struct {
 		generation, observed int
 		status               string
@@ -298,7 +298,7 @@ func TestDependencyReady_StatusIsStaleOrNotReady_RequireCurrentReadyStatus(t *te
 }
 
 func TestDependencyReady_ConditionTimestampIsInvalid_ReturnDecodeError(t *testing.T) {
-	ref := resource.NewReference("platform", "forgejo", resource.TypeHelmRelease)
+	ref := resource.NewReference("platform", "forgejo", resource.KindHelmRelease)
 	raw := `{"metadata":{"generation":1},"status":{"observedGeneration":1,"conditions":[{"type":"Ready","status":"True","lastTransitionTime":"invalid"}]}}`
 	_, err := dependencyReady(ref, []byte(raw))
 	if err == nil || !strings.Contains(err.Error(), "Unable to parse status of "+ref.String()) || !strings.Contains(err.Error(), "invalid") {
@@ -307,7 +307,7 @@ func TestDependencyReady_ConditionTimestampIsInvalid_ReturnDecodeError(t *testin
 }
 
 func TestDependencyReady_RepositoryUsesOCI_UseExistence(t *testing.T) {
-	ref := resource.NewReference("platform", "registry", resource.TypeHelmRepository)
+	ref := resource.NewReference("platform", "registry", resource.KindHelmRepository)
 	got, err := dependencyReady(ref, []byte(`{"spec":{"type":"oci"}}`))
 	if err != nil || !got {
 		t.Fatalf("ready = %v, error = %v; want ready", got, err)
@@ -319,7 +319,7 @@ func TestDependencyReady_RepositoryUsesOCI_UseExistence(t *testing.T) {
 }
 
 func TestDependencySnapshot_ResourceIdentityGenerationOrOwnerChanges_DetectChanges(t *testing.T) {
-	ref := resource.NewReference("platform", "forgejo", resource.TypeHelmRelease)
+	ref := resource.NewReference("platform", "forgejo", resource.KindHelmRelease)
 	original := []byte(`{"metadata":{"uid":"first","generation":1,"labels":{"kustomize.toolkit.fluxcd.io/name":"owner","kustomize.toolkit.fluxcd.io/namespace":"local"}}}`)
 	snapshot, err := readSnapshot(ref, original)
 	if err != nil {
@@ -347,9 +347,9 @@ func TestDependencySnapshot_ResourceIdentityGenerationOrOwnerChanges_DetectChang
 func TestWaitDependencyLevels_MultipleLevelsContainIndependentDependencies_LimitParallelismAndRespectOrder(t *testing.T) {
 	var first []resource.Reference
 	for i := range concurrencyDependencyWait + 1 {
-		first = append(first, resource.NewReference("local", fmt.Sprint(i), resource.TypeSecret))
+		first = append(first, resource.NewReference("local", fmt.Sprint(i), resource.KindSecret))
 	}
-	last := resource.NewReference("local", "dependent", resource.TypeSecret)
+	last := resource.NewReference("local", "dependent", resource.KindSecret)
 	started := make(chan resource.Reference, len(first)+1)
 	unblock := make(chan struct{})
 	done := make(chan error, 1)
@@ -401,9 +401,9 @@ func TestWaitDependencyLevels_MultipleLevelsContainIndependentDependencies_Limit
 }
 
 func TestWaitDependencyLevels_OneWaitFails_CancelPeersAndStopFollowingLevels(t *testing.T) {
-	blocked := resource.NewReference("local", "blocked", resource.TypeSecret)
-	failing := resource.NewReference("local", "failing", resource.TypeSecret)
-	next := resource.NewReference("local", "next", resource.TypeSecret)
+	blocked := resource.NewReference("local", "blocked", resource.KindSecret)
+	failing := resource.NewReference("local", "failing", resource.KindSecret)
+	next := resource.NewReference("local", "next", resource.KindSecret)
 	started := make(chan struct{})
 	failure := errors.New("failure")
 	var nextStarted atomic.Bool
@@ -487,8 +487,8 @@ esac
 		t.Fatal(err)
 	}
 	client := New(execx.Runner{Kubectl: path})
-	release := resource.NewReference("platform", "forgejo", resource.TypeHelmRelease)
-	bootstrap := resource.NewReference("local", "forgejo-releases", resource.TypeKustomization)
+	release := resource.NewReference("platform", "forgejo", resource.KindHelmRelease)
+	bootstrap := resource.NewReference("local", "forgejo-releases", resource.KindKustomization)
 	if err := client.WaitDependencies(context.Background(), release, bootstrap, "10s"); err != nil {
 		t.Fatal(err)
 	}

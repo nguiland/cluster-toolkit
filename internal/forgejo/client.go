@@ -18,7 +18,7 @@ func (c Client) value(ctx context.Context, namespace, key string) (string, error
 	return kubectl.Get(
 		ctx,
 		c.Runner,
-		resource.TypeConfigMap,
+		resource.KindConfigMap,
 		infra.ConfigMapEnvSettings,
 		kubectl.OptionNamespace,
 		namespace,

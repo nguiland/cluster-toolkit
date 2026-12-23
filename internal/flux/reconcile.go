@@ -26,14 +26,14 @@ func (c Client) reconcile(ctx context.Context, ref resource.Reference) (string, 
 	stamp := fmt.Sprintf("%d-%d", time.Now().UnixNano(), reconcileRequestSequence.Add(1))
 
 	logx.Info(
-		"Requesting reconciliation of " + string(ref.Type) + "/" +
+		"Requesting reconciliation of " + ref.Kind.Lower() + "/" +
 			ref.Name + " in namespace " + ref.Namespace,
 	)
 
 	err := kubectl.AnnotateQuietStdout(
 		ctx,
 		c.Runner,
-		ref.Type,
+		ref.Kind,
 		ref.Name,
 		kubectl.OptionNamespace,
 		ref.Namespace,
@@ -58,7 +58,7 @@ func (c Client) ReconcileAndWait(ctx context.Context, ref resource.Reference, ti
 func (c Client) waitReconciliation(ctx context.Context, ref resource.Reference, stamp, timeout string) error {
 	return waiter.PollCondition(
 		ctx, ref.String(),
-		fmt.Sprintf(waiter.FormatWaitMessage, ref.Type, ref.Name, resource.DescriptionToBeReady, ref.Namespace),
+		fmt.Sprintf(waiter.FormatWaitMessage, ref.Kind.Lower(), ref.Name, resource.DescriptionToBeReady, ref.Namespace),
 		fmt.Sprintf(waiter.FormatWaitDetail, resource.DescriptionToBeReady, ref.Namespace),
 		timeout, c.Waiter.Poll,
 		func(ctx context.Context) (bool, error) {

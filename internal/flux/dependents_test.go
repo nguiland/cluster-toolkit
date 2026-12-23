@@ -15,11 +15,11 @@ import (
 )
 
 func TestDependentPlan_DependenciesCrossNamespaces_ReturnTransitiveDependentsInOrder(t *testing.T) {
-	root := resource.NewReference("platform", "forgejo", resource.TypeHelmRelease)
-	middle := resource.NewReference("local", "middle", resource.TypeHelmRelease)
-	provisioner := resource.NewReference("platform", "provisioner", resource.TypeHelmRelease)
-	other := resource.NewReference("platform", "other", resource.TypeHelmRelease)
-	unrelated := resource.NewReference("local", "unrelated", resource.TypeHelmRelease)
+	root := resource.NewReference("platform", "forgejo", resource.KindHelmRelease)
+	middle := resource.NewReference("local", "middle", resource.KindHelmRelease)
+	provisioner := resource.NewReference("platform", "provisioner", resource.KindHelmRelease)
+	other := resource.NewReference("platform", "other", resource.KindHelmRelease)
+	unrelated := resource.NewReference("local", "unrelated", resource.KindHelmRelease)
 	all := dependencyGraph{
 		middle:      {root},
 		provisioner: {middle},
@@ -47,8 +47,8 @@ func TestDependentPlan_DependenciesCrossNamespaces_ReturnTransitiveDependentsInO
 }
 
 func TestDependentPlan_ReachableCycleExists_ReturnError(t *testing.T) {
-	root := resource.NewReference("platform", "forgejo", resource.TypeHelmRelease)
-	consumer := resource.NewReference("local", "consumer", resource.TypeHelmRelease)
+	root := resource.NewReference("platform", "forgejo", resource.KindHelmRelease)
+	consumer := resource.NewReference("local", "consumer", resource.KindHelmRelease)
 	_, err := dependentPlan(root, dependencyGraph{root: {consumer}, consumer: {root}})
 	if err == nil || !strings.Contains(err.Error(), "dependency cycle") {
 		t.Fatalf("error = %v, want cycle", err)
@@ -56,15 +56,15 @@ func TestDependentPlan_ReachableCycleExists_ReturnError(t *testing.T) {
 }
 
 func TestDependsOnReferences_NamespacesAreImplicitOrExplicit_ResolveAndDeduplicateReferences(t *testing.T) {
-	ref := resource.NewReference("local", "consumer", resource.TypeHelmRelease)
+	ref := resource.NewReference("local", "consumer", resource.KindHelmRelease)
 	got, err := dependsOnReferences(ref, []meta.DependencyReference{
 		{Name: "local"},
 		{Name: "remote", Namespace: "platform", ReadyExpr: "true"},
 		{Name: "local"},
 	})
 	want := []resource.Reference{
-		resource.NewReference("local", "local", resource.TypeHelmRelease),
-		resource.NewReference("platform", "remote", resource.TypeHelmRelease),
+		resource.NewReference("local", "local", resource.KindHelmRelease),
+		resource.NewReference("platform", "remote", resource.KindHelmRelease),
 	}
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("dependencies = %v, error = %v; want %v", got, err, want)
@@ -92,14 +92,14 @@ func TestDependents_NamespacesAreDuplicatedOrCrossReferenced_ListOnceAndFollowDe
 		t.Fatal(err)
 	}
 	client := New(execx.Runner{Kubectl: path})
-	root := resource.NewReference("platform", "forgejo", resource.TypeHelmRelease)
+	root := resource.NewReference("platform", "forgejo", resource.KindHelmRelease)
 	plan, err := client.Dependents(context.Background(), root, "local", "platform", "local")
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := []resource.Reference{
-		resource.NewReference("local", "middle", resource.TypeHelmRelease),
-		resource.NewReference("platform", "provisioner", resource.TypeHelmRelease),
+		resource.NewReference("local", "middle", resource.KindHelmRelease),
+		resource.NewReference("platform", "provisioner", resource.KindHelmRelease),
 	}
 	if !reflect.DeepEqual(plan.Ordered(), want) {
 		t.Fatalf("ordered = %v, want %v", plan.Ordered(), want)
@@ -112,7 +112,7 @@ func TestDependents_NamespacesAreDuplicatedOrCrossReferenced_ListOnceAndFollowDe
 
 func TestDependents_SearchNamespaceIsBlank_ReturnErrorBeforeQuery(t *testing.T) {
 	client := New(execx.Runner{Kubectl: filepath.Join(t.TempDir(), "missing-kubectl")})
-	target := resource.NewReference("platform", "forgejo", resource.TypeHelmRelease)
+	target := resource.NewReference("platform", "forgejo", resource.KindHelmRelease)
 	for _, namespace := range []string{"", " \t\n", "\u00a0"} {
 		_, err := client.Dependents(context.Background(), target, "local", namespace)
 		if err == nil || err.Error() != "HelmRelease search namespace cannot be empty" {
@@ -139,9 +139,9 @@ func TestDependents_TargetIsKustomization_DiscoverDependentsAndDetectCycles(t *t
 	}
 	t.Setenv("FLUX_TEST_LOCAL", `{"items":[{"metadata":{"name":"middle","namespace":"local"},"spec":{"dependsOn":[{"name":"root","namespace":"platform"}]}}]}`)
 	client := New(execx.Runner{Kubectl: path})
-	root := resource.NewReference("platform", "root", resource.TypeKustomization)
-	middle := resource.NewReference("local", "middle", resource.TypeKustomization)
-	last := resource.NewReference("platform", "last", resource.TypeKustomization)
+	root := resource.NewReference("platform", "root", resource.KindKustomization)
+	middle := resource.NewReference("local", "middle", resource.KindKustomization)
+	last := resource.NewReference("platform", "last", resource.KindKustomization)
 
 	t.Run("ordered dependents", func(t *testing.T) {
 		t.Setenv("FLUX_TEST_PLATFORM", `{"items":[{"metadata":{"name":"last","namespace":"platform"},"spec":{"dependsOn":[{"name":"middle","namespace":"local"}]}}]}`)
@@ -161,18 +161,18 @@ func TestDependents_TargetIsKustomization_DiscoverDependentsAndDetectCycles(t *t
 	})
 }
 
-func TestDependents_TargetTypeIsUnsupported_ReturnErrorBeforeQuery(t *testing.T) {
+func TestDependents_TargetKindIsUnsupported_ReturnError(t *testing.T) {
 	client := New(execx.Runner{Kubectl: filepath.Join(t.TempDir(), "missing-kubectl")})
-	target := resource.NewReference("platform", "secret", resource.TypeSecret)
+	target := resource.NewReference("platform", "secret", resource.KindSecret)
 	_, err := client.Dependents(context.Background(), target, "platform")
-	if err == nil || !strings.Contains(err.Error(), "Unsupported Flux dependent resource type") {
-		t.Fatalf("error = %v, want unsupported type error", err)
+	if err == nil || !strings.Contains(err.Error(), "Unsupported Flux dependent resource kind") {
+		t.Fatalf("error = %v, want unsupported kind error", err)
 	}
 }
 
 func TestDependents_KustomizationSearchNamespaceIsBlank_ReturnErrorBeforeQuery(t *testing.T) {
 	client := New(execx.Runner{Kubectl: filepath.Join(t.TempDir(), "missing-kubectl")})
-	target := resource.NewReference("platform", "root", resource.TypeKustomization)
+	target := resource.NewReference("platform", "root", resource.KindKustomization)
 	_, err := client.Dependents(context.Background(), target, "local", " ")
 	if err == nil || err.Error() != "Kustomization search namespace cannot be empty" {
 		t.Fatalf("error = %v, want namespace validation error", err)

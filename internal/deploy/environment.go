@@ -13,12 +13,12 @@ func (o Orchestrator) prepareEnvironment(ctx context.Context, environment, names
 		return err
 	}
 
-	ref := resource.NewReference(infra.NamespaceFluxSystem, infra.KustomizationNamespace, resource.TypeKustomization)
+	ref := resource.NewReference(infra.NamespaceFluxSystem, infra.KustomizationNamespace, resource.KindKustomization)
 	if err := o.Flux.Wait(ctx, ref, timeoutDeploymentWait); err != nil {
 		return err
 	}
 
-	ref = resource.NewReference(namespace, infra.KustomizationCommon, resource.TypeKustomization)
+	ref = resource.NewReference(namespace, infra.KustomizationCommon, resource.KindKustomization)
 	return o.Flux.Ensure(ctx, ref, timeoutDeploymentWait, false)
 }
 

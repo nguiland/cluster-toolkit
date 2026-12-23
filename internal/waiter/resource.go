@@ -44,7 +44,7 @@ func (w ResourceWaiter) Wait(
 		},
 	)
 	if errors.Is(err, errPollTimedOut) {
-		return fmt.Errorf("Timed out waiting for %s/%s", ref.Type, ref.Name)
+		return fmt.Errorf("Timed out waiting for %s/%s", ref.Kind.Lower(), ref.Name)
 	}
 
 	return err
@@ -69,7 +69,7 @@ func (w ResourceWaiter) check(
 		_, err := kubectl.Get(
 			ctx,
 			w.Runner,
-			ref.Type,
+			ref.Kind,
 			ref.Name,
 			kubectl.OptionNamespace,
 			ref.Namespace,
@@ -99,7 +99,7 @@ func (w ResourceWaiter) getStatus(
 	raw, err := kubectl.Get(
 		ctx,
 		w.Runner,
-		ref.Type,
+		ref.Kind,
 		ref.Name,
 		kubectl.OptionNamespace,
 		ref.Namespace,

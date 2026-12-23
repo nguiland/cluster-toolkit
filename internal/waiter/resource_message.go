@@ -10,7 +10,7 @@ func waitMessage(ref resource.Reference, condition string) string {
 	description := waitDescription(condition)
 	return fmt.Sprintf(
 		FormatWaitMessage,
-		ref.Type,
+		ref.Kind.Lower(),
 		ref.Name,
 		description,
 		ref.Namespace,

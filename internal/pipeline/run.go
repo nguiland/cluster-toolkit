@@ -71,7 +71,7 @@ func (r Runner) RunMany(ctx context.Context, requests []Request) error {
 	if len(failures) > 0 {
 		return fmt.Errorf(
 			"%s task(s) failed: %w",
-			resource.TypePipelineRun,
+			resource.KindPipelineRun.Lower(),
 			errors.Join(failures...),
 		)
 	}

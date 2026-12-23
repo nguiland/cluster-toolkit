@@ -27,8 +27,8 @@ const (
 	CommandWait        Command = "wait"
 )
 
-func AnnotateQuietStdout(ctx context.Context, runner execx.Runner, kind resource.Type, args ...string) error {
-	return runQuietStdout(ctx, runner, CommandAnnotate, append([]string{string(kind)}, args...)...)
+func AnnotateQuietStdout(ctx context.Context, runner execx.Runner, kind resource.Kind, args ...string) error {
+	return runQuietStdout(ctx, runner, CommandAnnotate, append([]string{kind.Lower()}, args...)...)
 }
 
 func Apply(ctx context.Context, runner execx.Runner, args ...string) error {
@@ -47,16 +47,16 @@ func Delete(ctx context.Context, runner execx.Runner, args ...string) error {
 	return run(ctx, runner, CommandDelete, args...)
 }
 
-func DeleteQuietStdout(ctx context.Context, runner execx.Runner, kind resource.Type, args ...string) error {
-	return runQuietStdout(ctx, runner, CommandDelete, append([]string{string(kind)}, args...)...)
+func DeleteQuietStdout(ctx context.Context, runner execx.Runner, kind resource.Kind, args ...string) error {
+	return runQuietStdout(ctx, runner, CommandDelete, append([]string{kind.Lower()}, args...)...)
 }
 
-func Describe(ctx context.Context, runner execx.Runner, kind resource.Type, args ...string) (string, error) {
-	return output(ctx, runner, CommandDescribe, append([]string{string(kind)}, args...)...)
+func Describe(ctx context.Context, runner execx.Runner, kind resource.Kind, args ...string) (string, error) {
+	return output(ctx, runner, CommandDescribe, append([]string{kind.Lower()}, args...)...)
 }
 
-func Get(ctx context.Context, runner execx.Runner, kind resource.Type, args ...string) (string, error) {
-	return output(ctx, runner, CommandGet, append([]string{string(kind)}, args...)...)
+func Get(ctx context.Context, runner execx.Runner, kind resource.Kind, args ...string) (string, error) {
+	return output(ctx, runner, CommandGet, append([]string{kind.Lower()}, args...)...)
 }
 
 func Label(ctx context.Context, runner execx.Runner, args ...string) error {
@@ -67,8 +67,8 @@ func Patch(ctx context.Context, runner execx.Runner, args ...string) error {
 	return run(ctx, runner, CommandPatch, args...)
 }
 
-func PatchQuietStdout(ctx context.Context, runner execx.Runner, kind resource.Type, args ...string) error {
-	return runQuietStdout(ctx, runner, CommandPatch, append([]string{string(kind)}, args...)...)
+func PatchQuietStdout(ctx context.Context, runner execx.Runner, kind resource.Kind, args ...string) error {
+	return runQuietStdout(ctx, runner, CommandPatch, append([]string{kind.Lower()}, args...)...)
 }
 
 func PipeQuietStdout(ctx context.Context, runner execx.Runner, command Command, input []byte, args ...string) error {
@@ -97,8 +97,8 @@ func RolloutQuietStdout(ctx context.Context, runner execx.Runner, args ...string
 	return runQuietStdout(ctx, runner, CommandRollout, args...)
 }
 
-func Scale(ctx context.Context, runner execx.Runner, kind resource.Type, args ...string) error {
-	return run(ctx, runner, CommandScale, append([]string{string(kind)}, args...)...)
+func Scale(ctx context.Context, runner execx.Runner, kind resource.Kind, args ...string) error {
+	return run(ctx, runner, CommandScale, append([]string{kind.Lower()}, args...)...)
 }
 
 func Taint(ctx context.Context, runner execx.Runner, args ...string) error {

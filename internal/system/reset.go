@@ -178,7 +178,7 @@ func installCSIHostPath(ctx context.Context, runner execx.Runner) error {
 		statefulSetCSIHostPathSocat,
 	} {
 		patch := `{"spec":{"template":{"spec":{"tolerations":[{"operator":"Exists"}]}}}}`
-		if err := kubectl.Patch(ctx, runner, string(resource.TypeStatefulset), name, "-p", patch); err != nil {
+		if err := kubectl.Patch(ctx, runner, resource.KindStatefulSet.Lower(), name, "-p", patch); err != nil {
 			return err
 		}
 	}
@@ -189,7 +189,7 @@ func installCSIHostPath(ctx context.Context, runner execx.Runner) error {
 
 	return kubectl.Patch(
 		ctx,
-		runner, string(resource.TypeStorageclass), storageClassCSI,
+		runner, resource.KindStorageClass.Lower(), storageClassCSI,
 		"-p", `{"metadata":{"annotations":{"storageclass.kubernetes.io/is-default-class":"true"}}}`,
 	)
 }

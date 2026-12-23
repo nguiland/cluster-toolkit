@@ -111,7 +111,7 @@ func (m Manager) serviceTargetPort(
 	if _, err := kubectl.Get(
 		ctx,
 		m.Runner,
-		resource.TypeService,
+		resource.KindService,
 		svc,
 		kubectl.OptionNamespace,
 		namespace,
@@ -122,7 +122,7 @@ func (m Manager) serviceTargetPort(
 	target, err := kubectl.Get(
 		ctx,
 		m.Runner,
-		resource.TypeService,
+		resource.KindService,
 		svc,
 		kubectl.OptionNamespace,
 		namespace,

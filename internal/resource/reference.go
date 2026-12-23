@@ -8,19 +8,19 @@ import (
 
 type Reference struct {
 	types.NamespacedName
-	Type Type
+	Kind Kind
 }
 
 var _ fmt.Stringer = Reference{}
 
 func (r Reference) String() string {
-	return r.Namespace + "/" + string(r.Type) + "/" + r.Name
+	return r.Namespace + "/" + r.Kind.Lower() + "/" + r.Name
 }
 
-func NewReference(namespace, name string, resourceType Type) Reference {
+func NewReference(namespace, name string, kind Kind) Reference {
 	return Reference{
 		Namespace: namespace,
 		Name:      name,
-		Type:      resourceType,
+		Kind:      kind,
 	}
 }

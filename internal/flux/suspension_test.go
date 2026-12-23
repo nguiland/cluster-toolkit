@@ -16,22 +16,22 @@ func TestSuspension_ResourceIsAlreadySuspendedOrRecreated_PreserveSuspensionAndR
 	if runtime.GOOS == "windows" {
 		t.Skip("test kubectl uses a shell script")
 	}
-	for _, resourceType := range []resource.Type{resource.TypeHelmRelease, resource.TypeKustomization} {
-		t.Run(string(resourceType), func(t *testing.T) {
-			testSuspension(t, resourceType)
+	for _, kind := range []resource.Kind{resource.KindHelmRelease, resource.KindKustomization} {
+		t.Run(kind.Lower(), func(t *testing.T) {
+			testSuspension(t, kind)
 		})
 	}
 }
 
-func testSuspension(t *testing.T, resourceType resource.Type) {
+func testSuspension(t *testing.T, kind resource.Kind) {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("SUSPENSION_TEST_DIR", dir)
-	t.Setenv("SUSPENSION_TEST_TYPE", string(resourceType))
+	t.Setenv("SUSPENSION_TEST_KIND", kind.Lower())
 	path := filepath.Join(dir, "kubectl")
 	script := `#!/bin/sh
-if [ "$2" != "$SUSPENSION_TEST_TYPE" ]; then
-  echo "unexpected resource type $2" >&2
+if [ "$2" != "$SUSPENSION_TEST_KIND" ]; then
+  echo "unexpected resource kind $2" >&2
   exit 1
 fi
 case "$1" in
@@ -79,7 +79,7 @@ esac
 	write("uid", "original")
 	write("suspended", "true")
 	client := New(execx.Runner{Kubectl: path})
-	ref := resource.NewReference("platform", "consumer", resourceType)
+	ref := resource.NewReference("platform", "consumer", kind)
 	uid, err := client.Suspend(context.Background(), ref)
 	if err != nil || uid != "" {
 		t.Fatalf("already suspended: uid = %q, error = %v", uid, err)
@@ -109,10 +109,10 @@ esac
 
 }
 
-func TestSuspend_ResourceTypeIsUnsupported_ReturnErrorBeforeQuery(t *testing.T) {
+func TestSuspend_ResourceKindIsUnsupported_ReturnError(t *testing.T) {
 	client := New(execx.Runner{Kubectl: filepath.Join(t.TempDir(), "missing-kubectl")})
-	ref := resource.NewReference("platform", "secret", resource.TypeSecret)
-	if _, err := client.Suspend(context.Background(), ref); err == nil || !strings.Contains(err.Error(), "Unsupported Flux dependent resource type") {
-		t.Fatalf("error = %v, want unsupported resource type", err)
+	ref := resource.NewReference("platform", "secret", resource.KindSecret)
+	if _, err := client.Suspend(context.Background(), ref); err == nil || !strings.Contains(err.Error(), "Unsupported Flux dependent resource kind") {
+		t.Fatalf("error = %v, want unsupported resource kind", err)
 	}
 }

@@ -15,9 +15,9 @@ import (
 // It is deliberately called once per deployment, not once per pipeline.
 func (o Orchestrator) waitSharedDependencies(ctx context.Context, bootstrapNamespace string) error {
 	references := []resource.Reference{
-		resource.NewReference(bootstrapNamespace, infra.SecretForgejoDockerConfig, resource.TypeSecret),
-		resource.NewReference(bootstrapNamespace, infra.SecretSshCredentials, resource.TypeSecret),
-		resource.NewReference(bootstrapNamespace, infra.ServiceAccountTektonPipelineRunner, resource.TypeServiceAccount),
+		resource.NewReference(bootstrapNamespace, infra.SecretForgejoDockerConfig, resource.KindSecret),
+		resource.NewReference(bootstrapNamespace, infra.SecretSshCredentials, resource.KindSecret),
+		resource.NewReference(bootstrapNamespace, infra.ServiceAccountTektonPipelineRunner, resource.KindServiceAccount),
 	}
 
 	for _, ref := range references {
@@ -30,7 +30,7 @@ func (o Orchestrator) waitSharedDependencies(ctx context.Context, bootstrapNames
 }
 
 func (o Orchestrator) ensureRepo(ctx context.Context, bootstrapNamespace, repo string) error {
-	ref := resource.NewReference(bootstrapNamespace, repo, resource.TypeGitRepository)
+	ref := resource.NewReference(bootstrapNamespace, repo, resource.KindGitRepository)
 	return o.Flux.Ensure(ctx, ref, timeoutDependencyWait, false)
 }
 

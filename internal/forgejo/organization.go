@@ -43,7 +43,7 @@ func (c Client) adminCredentials(ctx context.Context, namespace string) (string,
 	raw, err := kubectl.Get(
 		ctx,
 		c.Runner,
-		resource.TypeSecret,
+		resource.KindSecret,
 		infra.SecretForgejoAdmin,
 		kubectl.OptionNamespace,
 		namespace,

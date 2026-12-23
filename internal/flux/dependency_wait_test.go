@@ -24,21 +24,21 @@ func TestWaitDependency_ResourceUsesExistenceOrReadiness_ReportActualCondition(t
 	client := New(execx.Runner{Kubectl: path})
 	for _, tt := range []struct {
 		name        string
-		kind        resource.Type
+		kind        resource.Kind
 		raw         string
 		description string
 	}{
-		{"secret", resource.TypeSecret, "secret/example", "to exist"},
-		{"configmap", resource.TypeConfigMap, "configmap/example", "to exist"},
-		{"OCI HelmRepository", resource.TypeHelmRepository, `{"metadata":{"uid":"id","generation":1},"spec":{"type":"oci"}}`, "to exist"},
-		{"HTTP HelmRepository", resource.TypeHelmRepository, `{"metadata":{"uid":"id","generation":1},"spec":{"type":"default"},"status":{"observedGeneration":1,"conditions":[{"type":"Ready","status":"True"}]}}`, "to be ready"},
-		{"HelmRelease", resource.TypeHelmRelease, `{"metadata":{"uid":"id","generation":1},"status":{"observedGeneration":1,"conditions":[{"type":"Ready","status":"True","lastTransitionTime":"2026-01-02T03:04:05Z","observedGeneration":1}]}}`, "to be ready"},
+		{"secret", resource.KindSecret, "secret/example", "to exist"},
+		{"configmap", resource.KindConfigMap, "configmap/example", "to exist"},
+		{"OCI HelmRepository", resource.KindHelmRepository, `{"metadata":{"uid":"id","generation":1},"spec":{"type":"oci"}}`, "to exist"},
+		{"HTTP HelmRepository", resource.KindHelmRepository, `{"metadata":{"uid":"id","generation":1},"spec":{"type":"default"},"status":{"observedGeneration":1,"conditions":[{"type":"Ready","status":"True"}]}}`, "to be ready"},
+		{"HelmRelease", resource.KindHelmRelease, `{"metadata":{"uid":"id","generation":1},"status":{"observedGeneration":1,"conditions":[{"type":"Ready","status":"True","lastTransitionTime":"2026-01-02T03:04:05Z","observedGeneration":1}]}}`, "to be ready"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv("DEPENDENCY_WAIT_RAW", tt.raw)
 			ref := resource.NewReference("platform", "example", tt.kind)
 			var snapshot dependencySnapshot
-			if tt.kind != resource.TypeSecret && tt.kind != resource.TypeConfigMap {
+			if tt.kind != resource.KindSecret && tt.kind != resource.KindConfigMap {
 				var err error
 				snapshot, err = readSnapshot(ref, []byte(tt.raw))
 				if err != nil {
@@ -51,7 +51,7 @@ func TestWaitDependency_ResourceUsesExistenceOrReadiness_ReportActualCondition(t
 			if err := client.waitDependency(context.Background(), ref, "1s", snapshot); err != nil {
 				t.Fatal(err)
 			}
-			want := "Waiting for " + string(tt.kind) + "/example " + tt.description + " in namespace platform"
+			want := "Waiting for " + tt.kind.Lower() + "/example " + tt.description + " in namespace platform"
 			if !strings.Contains(logs.String(), want) {
 				t.Errorf("log = %q, want %q", logs.String(), want)
 			}

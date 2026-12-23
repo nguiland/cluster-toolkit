@@ -28,23 +28,23 @@ func (d DockerDesktop) waitForRegistryPrerequisites(ctx context.Context) error {
 		resource.NewReference(
 			infra.NamespaceLocal,
 			infra.KustomizationCommon,
-			resource.TypeKustomization,
+			resource.KindKustomization,
 		),
 		resource.NewReference(
 			infra.NamespaceCertManager,
 			infra.SecretRootCAPublic,
-			resource.TypeSecret,
+			resource.KindSecret,
 		),
 		resource.NewReference(
 			infra.NamespaceKubeSystem,
 			infra.ServiceKubeDNS,
-			resource.TypeService,
+			resource.KindService,
 		),
 	}
 
 	for _, ref := range refs {
 		condition := resource.ConditionExists
-		if ref.Type == resource.TypeKustomization {
+		if ref.Kind == resource.KindKustomization {
 			condition = resource.ConditionReady
 		}
 
@@ -65,7 +65,7 @@ func (d DockerDesktop) coreDNSCorefile(ctx context.Context) (string, error) {
 	return kubectl.Get(
 		ctx,
 		d.Runner,
-		resource.TypeConfigMap,
+		resource.KindConfigMap,
 		infra.ConfigMapCoreDNS,
 		kubectl.OptionNamespace,
 		infra.NamespaceKubeSystem,
@@ -82,7 +82,7 @@ func (d DockerDesktop) nodeDNSUpstream(ctx context.Context) (string, error) {
 	upstream, err := kubectl.Get(
 		ctx,
 		d.Runner,
-		resource.TypeConfigMap,
+		resource.KindConfigMap,
 		infra.ConfigMapLocalDNS,
 		kubectl.OptionNamespace,
 		infra.NamespaceLocal,
@@ -129,7 +129,7 @@ func (d DockerDesktop) clusterDNS(
 	clusterDNS, err := kubectl.Get(
 		ctx,
 		d.Runner,
-		resource.TypeService,
+		resource.KindService,
 		infra.ServiceKubeDNS,
 		kubectl.OptionNamespace,
 		infra.NamespaceKubeSystem,
@@ -173,7 +173,7 @@ func (d DockerDesktop) ensureCoreDNSForward(
 	yaml, err := kubectl.Create(
 		ctx,
 		d.Runner,
-		string(resource.TypeConfigMap),
+		resource.KindConfigMap.Lower(),
 		infra.ConfigMapLocalDNS,
 		kubectl.OptionNamespace, infra.NamespaceLocal,
 		kubectl.OptionFromLiteral+"="+provider.KeyLocalDNS+"="+upstream,
@@ -194,7 +194,7 @@ func (d DockerDesktop) ensureCoreDNSForward(
 		return err
 	}
 
-	common := resource.NewReference(infra.NamespaceLocal, infra.KustomizationCommon, resource.TypeKustomization)
+	common := resource.NewReference(infra.NamespaceLocal, infra.KustomizationCommon, resource.KindKustomization)
 	if err := flux.New(d.Runner).Reconcile(ctx, common); err != nil {
 		return err
 	}
@@ -205,7 +205,7 @@ func (d DockerDesktop) ensureCoreDNSForward(
 
 	logx.Info("Restarting CoreDNS to apply the updated forwarding configuration")
 
-	deployment := fmt.Sprintf("%s/%s", resource.TypeDeployment, infra.DeploymentCoreDNS)
+	deployment := fmt.Sprintf("%s/%s", resource.KindDeployment.Lower(), infra.DeploymentCoreDNS)
 	if err := kubectl.RolloutQuietStdout(
 		ctx,
 		d.Runner,
@@ -219,10 +219,10 @@ func (d DockerDesktop) ensureCoreDNSForward(
 
 	return waiter.Track(
 		ctx,
-		fmt.Sprintf("%s/%s/%s", infra.NamespaceKubeSystem, resource.TypeDeployment, infra.DeploymentCoreDNS),
+		fmt.Sprintf("%s/%s/%s", infra.NamespaceKubeSystem, resource.KindDeployment.Lower(), infra.DeploymentCoreDNS),
 		fmt.Sprintf(
 			"Waiting for %s/%s rollout in namespace %s",
-			resource.TypeDeployment,
+			resource.KindDeployment.Lower(),
 			infra.DeploymentCoreDNS,
 			infra.NamespaceKubeSystem,
 		),
@@ -284,7 +284,7 @@ func waitCoreDNS(
 			core, err := kubectl.Get(
 				ctx,
 				r,
-				resource.TypeConfigMap,
+				resource.KindConfigMap,
 				infra.ConfigMapCoreDNS,
 				kubectl.OptionNamespace,
 				infra.NamespaceKubeSystem,

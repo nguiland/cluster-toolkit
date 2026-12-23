@@ -32,11 +32,11 @@ func (c Client) Wait(ctx context.Context, ref resource.Reference, timeout string
 func (c Client) Ensure(ctx context.Context, ref resource.Reference, timeout string, optional bool) error {
 	if optional {
 		if _, err := kubectl.Get(
-			ctx, c.Runner, ref.Type, ref.Name, kubectl.OptionNamespace, ref.Namespace,
+			ctx, c.Runner, ref.Kind, ref.Name, kubectl.OptionNamespace, ref.Namespace,
 		); err != nil {
 			if err = c.Waiter.Wait(ctx, ref, resource.ConditionExists, timeoutOptionalDiscovery); err != nil {
 				logx.Info(
-					"Optional " + string(ref.Type) + "/" + ref.Name +
+					"Optional " + ref.Kind.Lower() + "/" + ref.Name +
 						" was not found in namespace " + ref.Namespace + "; skipping",
 				)
 				return nil

@@ -112,14 +112,13 @@ func (c Client) Resume(ctx context.Context, ref resource.Reference, uid string) 
 }
 
 func (c Client) readSuspension(ctx context.Context, ref resource.Reference) (resourceSuspension, error) {
-	kind, err := dependentResourceKind(ref.Type)
-	if err != nil {
+	if err := validateDependentKind(ref.Kind); err != nil {
 		return resourceSuspension{}, fmt.Errorf("Cannot change suspension of %s: %w", ref, err)
 	}
 	if ref.Name == "" || ref.Namespace == "" {
-		return resourceSuspension{}, fmt.Errorf("A namespaced %s is required, got %s", kind, ref)
+		return resourceSuspension{}, fmt.Errorf("A namespaced %s is required, got %s", ref.Kind, ref)
 	}
-	raw, err := kubectl.Get(ctx, c.Runner, ref.Type, ref.Name,
+	raw, err := kubectl.Get(ctx, c.Runner, ref.Kind, ref.Name,
 		kubectl.OptionNamespace, ref.Namespace, kubectl.OptionOutput, kubectl.OutputJSON)
 	if err != nil {
 		return resourceSuspension{}, fmt.Errorf("Unable to read suspension of %s: %w", ref, err)
@@ -147,7 +146,7 @@ func (c Client) patchSuspension(ctx context.Context, ref resource.Reference, cur
 	if err != nil {
 		return fmt.Errorf("Unable to build suspension patch for %s: %w", ref, err)
 	}
-	if err := kubectl.PatchQuietStdout(ctx, c.Runner, ref.Type, ref.Name,
+	if err := kubectl.PatchQuietStdout(ctx, c.Runner, ref.Kind, ref.Name,
 		kubectl.OptionNamespace, ref.Namespace, "--type", "json", "-p", string(patch)); err != nil {
 		return fmt.Errorf("Unable to change suspension of %s: %w", ref, err)
 	}

@@ -17,9 +17,9 @@ func TestReconcileAndWait_ResourceIsAlreadyReady_WaitForRequestAndCurrentGenerat
 	if runtime.GOOS == "windows" {
 		t.Skip("test kubectl uses a shell script")
 	}
-	for _, kind := range []resource.Type{
-		resource.TypeKustomization, resource.TypeHelmRelease,
-		resource.TypeGitRepository, resource.TypeHelmChart,
+	for _, kind := range []resource.Kind{
+		resource.KindKustomization, resource.KindHelmRelease,
+		resource.KindGitRepository, resource.KindHelmChart,
 	} {
 		t.Run(string(kind), func(t *testing.T) {
 			testReconcileAndWait(t, kind)
@@ -27,7 +27,7 @@ func TestReconcileAndWait_ResourceIsAlreadyReady_WaitForRequestAndCurrentGenerat
 	}
 }
 
-func testReconcileAndWait(t *testing.T, kind resource.Type) {
+func testReconcileAndWait(t *testing.T, kind resource.Kind) {
 	t.Helper()
 	dir := t.TempDir()
 	t.Setenv("RECONCILE_TEST_DIR", dir)
@@ -86,7 +86,7 @@ func TestWaitReconciliation_RequestIsReplacedOrFails_ReturnError(t *testing.T) {
 		t.Fatal(err)
 	}
 	client := New(execx.Runner{Kubectl: path})
-	ref := resource.NewReference("local", "common", resource.TypeKustomization)
+	ref := resource.NewReference("local", "common", resource.KindKustomization)
 	for _, tt := range []struct {
 		name string
 		raw  string

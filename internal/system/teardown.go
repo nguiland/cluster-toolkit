@@ -50,12 +50,12 @@ func confirmTeardown() bool {
 func uninstallFlux(ctx context.Context, runner execx.Runner) {
 	exists, err := namespaceExists(ctx, runner, infra.NamespaceFluxSystem)
 	if err != nil {
-		logx.Warn(fmt.Sprintf("Unable to check %s/%s: %v", resource.TypeNamespace, infra.NamespaceFluxSystem, err))
+		logx.Warn(fmt.Sprintf("Unable to check %s/%s: %v", resource.KindNamespace.Lower(), infra.NamespaceFluxSystem, err))
 		return
 	}
 
 	if !exists {
-		logx.Info(fmt.Sprintf("Skipping Flux uninstall: %s/%s does not exist", resource.TypeNamespace, infra.NamespaceFluxSystem))
+		logx.Info(fmt.Sprintf("Skipping Flux uninstall: %s/%s does not exist", resource.KindNamespace.Lower(), infra.NamespaceFluxSystem))
 		return
 	}
 
@@ -73,7 +73,7 @@ func scaleWorkloadsDown(ctx context.Context, runner execx.Runner) {
 	namespaces, err := listResources(
 		ctx,
 		runner,
-		resource.TypeNamespace,
+		resource.KindNamespace,
 		"",
 	)
 	if err != nil {
@@ -84,16 +84,16 @@ func scaleWorkloadsDown(ctx context.Context, runner execx.Runner) {
 	for _, namespace := range namespaces {
 		namespace = strings.TrimPrefix(namespace, "namespace/")
 
-		for _, kind := range []resource.Type{
-			resource.TypeDeployment,
-			resource.TypeStatefulset,
+		for _, kind := range []resource.Kind{
+			resource.KindDeployment,
+			resource.KindStatefulSet,
 		} {
 			workloads, err := listResources(ctx, runner, kind, namespace)
 			if err != nil {
 				logx.Warn(fmt.Sprintf(
 					"Unable to list %s in %s/%s: %v",
-					kind,
-					resource.TypeNamespace,
+					kind.Lower(),
+					resource.KindNamespace.Lower(),
 					namespace,
 					err,
 				))
@@ -113,8 +113,8 @@ func scaleWorkloadsDown(ctx context.Context, runner execx.Runner) {
 			); err != nil {
 				logx.Warn(fmt.Sprintf(
 					"Unable to scale %s in %s/%s: %v",
-					kind,
-					resource.TypeNamespace,
+					kind.Lower(),
+					resource.KindNamespace.Lower(),
 					namespace,
 					err,
 				))
@@ -139,7 +139,7 @@ func removeKyvernoConversionWebhooks(ctx context.Context, runner execx.Runner) {
 }
 
 func removeWebhooks(ctx context.Context, runner execx.Runner) {
-	for _, kind := range []resource.Type{
+	for _, kind := range []resource.Kind{
 		"validatingwebhookconfigurations",
 		"mutatingwebhookconfigurations",
 	} {
@@ -187,13 +187,13 @@ func removeNamespaces(ctx context.Context, runner execx.Runner) {
 
 		_ = kubectl.Delete(
 			ctx,
-			runner, string(resource.TypeNamespace), namespace,
+			runner, resource.KindNamespace.Lower(), namespace,
 			"--wait=false",
 		)
 
 		_ = kubectl.Patch(
 			ctx,
-			runner, string(resource.TypeNamespace), namespace,
+			runner, resource.KindNamespace.Lower(), namespace,
 			"-p", `{"spec":{"finalizers":[]}}`,
 			"--type=merge",
 		)
@@ -203,7 +203,7 @@ func removeNamespaces(ctx context.Context, runner execx.Runner) {
 func listResources(
 	ctx context.Context,
 	runner execx.Runner,
-	kind resource.Type,
+	kind resource.Kind,
 	namespace string,
 ) ([]string, error) {
 	var args []string
@@ -225,7 +225,7 @@ func listResources(
 func namespaceExists(ctx context.Context, runner execx.Runner, namespace string) (bool, error) {
 	output, err := kubectl.Get(
 		ctx,
-		runner, resource.TypeNamespace, namespace,
+		runner, resource.KindNamespace, namespace,
 		kubectl.OptionIgnoreNotFound,
 		kubectl.OptionOutput, kubectl.OutputName,
 	)

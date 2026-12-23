@@ -165,7 +165,7 @@ esac
 	orchestrator := Orchestrator{Flux: flux.New(runner)}
 	orchestrator.Forgejo.Runner = runner
 	state := deploymentState{namespace: "local", bootstrapNamespace: "platform"}
-	target := resource.NewReference("platform", infra.HelmReleaseForgejo, resource.TypeHelmRelease)
+	target := resource.NewReference("platform", infra.HelmReleaseForgejo, resource.KindHelmRelease)
 	var err error
 	state.dependentSuspension, err = orchestrator.Flux.SuspendDependents(context.Background(), target, state.namespace, state.bootstrapNamespace)
 	if err == nil {
@@ -226,13 +226,13 @@ esac
 	}
 	orchestrator := Orchestrator{Flux: flux.New(execx.Runner{Kubectl: path})}
 	state := deploymentState{namespace: "local", bootstrapNamespace: "platform"}
-	target := resource.NewReference("platform", "warehouse", resource.TypeHelmRelease)
+	target := resource.NewReference("platform", "warehouse", resource.KindHelmRelease)
 	var err error
 	state.dependentSuspension, err = orchestrator.Flux.SuspendDependents(context.Background(), target, state.namespace, state.bootstrapNamespace)
 	if err != nil {
 		t.Fatal(err)
 	}
-	worker := resource.NewReference("platform", "worker", resource.TypeHelmRelease)
+	worker := resource.NewReference("platform", "worker", resource.KindHelmRelease)
 	ordered := state.dependentSuspension.Plan.Ordered()
 	if len(ordered) != 1 || ordered[0] != worker {
 		t.Fatalf("dependents = %v, want worker", ordered)
@@ -287,17 +287,17 @@ esac
 	orchestrator := Orchestrator{Flux: flux.New(runner)}
 	orchestrator.Forgejo.Runner = runner
 	state := deploymentState{namespace: "local", bootstrapNamespace: "platform"}
-	target := resource.NewReference("platform", "root", resource.TypeKustomization)
+	target := resource.NewReference("platform", "root", resource.KindKustomization)
 	var err error
 	state.dependentSuspension, err = orchestrator.Flux.SuspendDependents(context.Background(), target, state.namespace, state.bootstrapNamespace)
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := resource.NewReference("platform", "c", resource.TypeKustomization)
+	c := resource.NewReference("platform", "c", resource.KindKustomization)
 	if !state.dependentSuspension.PreviouslySuspended(c) {
 		t.Fatal("previously suspended kustomization was not recorded")
 	}
-	a := resource.NewReference("platform", "a", resource.TypeKustomization)
+	a := resource.NewReference("platform", "a", resource.KindKustomization)
 	if err := orchestrator.Flux.ResumeDependents(context.Background(), &state.dependentSuspension, state.dependentSuspension.Plan.Through(a)); err != nil {
 		t.Fatal(err)
 	}

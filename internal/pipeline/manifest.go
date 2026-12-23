@@ -16,7 +16,7 @@ func (r Runner) manifest(relativePath string) (string, error) {
 		filepath.IsAbs(clean) ||
 		clean == ".." ||
 		strings.HasPrefix(clean, ".."+string(filepath.Separator)) {
-		return "", fmt.Errorf("Invalid %s manifest path: %s", resource.TypePipelineRun, relativePath)
+		return "", fmt.Errorf("Invalid %s manifest path: %s", resource.KindPipelineRun.Lower(), relativePath)
 	}
 
 	root := r.ManifestRoot

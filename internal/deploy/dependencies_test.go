@@ -193,7 +193,7 @@ func newWorkloadsTestOrchestrator(t *testing.T, ctx context.Context, plan string
 	}
 
 	state := deploymentState{namespace: "local", bootstrapNamespace: "platform"}
-	target := resource.NewReference("platform", infra.HelmReleaseForgejo, resource.TypeHelmRelease)
+	target := resource.NewReference("platform", infra.HelmReleaseForgejo, resource.KindHelmRelease)
 	var err error
 	state.dependentSuspension, err = orchestrator.Flux.SuspendDependents(ctx, target, "platform")
 	if err != nil {

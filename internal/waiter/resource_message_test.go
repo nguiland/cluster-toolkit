@@ -12,13 +12,13 @@ func TestWaitMessage_ConditionIsProvided_ReturnMessage(t *testing.T) {
 	ref := resource.NewReference(
 		infra.NamespacePlatform,
 		infra.PipelineGoDocker,
-		resource.TypePipelineRun,
+		resource.KindPipelineRun,
 	)
 
 	got := waitMessage(ref, resource.ConditionSucceeded)
 	want := fmt.Sprintf(
 		FormatWaitMessage,
-		resource.TypePipelineRun,
+		"pipelinerun",
 		infra.PipelineGoDocker,
 		resource.DescriptionToSucceed,
 		infra.NamespacePlatform,

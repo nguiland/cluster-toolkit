@@ -23,18 +23,18 @@ func (o Orchestrator) cleanupDeployment(state *deploymentState) error {
 }
 
 func (o Orchestrator) prepareForgejo(ctx context.Context, environment string, state deploymentState) error {
-	release := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejo, resource.TypeHelmRelease)
-	bootstrap := resource.NewReference(state.namespace, infra.KustomizationForgejoReleases, resource.TypeKustomization)
+	release := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejo, resource.KindHelmRelease)
+	bootstrap := resource.NewReference(state.namespace, infra.KustomizationForgejoReleases, resource.KindKustomization)
 	if err := o.Flux.WaitDependencies(ctx, release, bootstrap, timeoutDeploymentWait); err != nil {
 		return err
 	}
 
-	ref := resource.NewReference(state.namespace, infra.KustomizationPostgres, resource.TypeKustomization)
+	ref := resource.NewReference(state.namespace, infra.KustomizationPostgres, resource.KindKustomization)
 	if err := o.Flux.Ensure(ctx, ref, timeoutDependencyWait, true); err != nil {
 		return err
 	}
 
-	ref = resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejo, resource.TypeHelmRelease)
+	ref = resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejo, resource.KindHelmRelease)
 	if err := o.Flux.Ensure(ctx, ref, timeoutDeploymentWait, false); err != nil {
 		return err
 	}
@@ -62,19 +62,19 @@ func (o Orchestrator) prepareForgejo(ctx context.Context, environment string, st
 		return err
 	}
 
-	ref = resource.NewReference(state.namespace, infra.KustomizationTektonCatalog, resource.TypeKustomization)
+	ref = resource.NewReference(state.namespace, infra.KustomizationTektonCatalog, resource.KindKustomization)
 	if err = o.Flux.Ensure(ctx, ref, timeoutDeploymentWait, true); err != nil {
 		return err
 	}
 
-	ref = resource.NewReference(state.bootstrapNamespace, infra.HelmRepositoryOciRegistry, resource.TypeHelmRepository)
+	ref = resource.NewReference(state.bootstrapNamespace, infra.HelmRepositoryOciRegistry, resource.KindHelmRepository)
 	if err = o.wait(ctx, ref, resource.ConditionExists, timeoutDependencyWait); err != nil {
 		return err
 	}
 
 	pipelineReferences := []resource.Reference{
-		resource.NewReference(infra.NamespaceTektonCatalog, infra.PipelineGoDocker, resource.TypePipeline),
-		resource.NewReference(infra.NamespaceTektonCatalog, infra.PipelineHelmPublish, resource.TypePipeline),
+		resource.NewReference(infra.NamespaceTektonCatalog, infra.PipelineGoDocker, resource.KindPipeline),
+		resource.NewReference(infra.NamespaceTektonCatalog, infra.PipelineHelmPublish, resource.KindPipeline),
 	}
 
 	for _, pipelineRef := range pipelineReferences {
@@ -87,9 +87,9 @@ func (o Orchestrator) prepareForgejo(ctx context.Context, environment string, st
 }
 
 func (o Orchestrator) prepareForgejoDependents(ctx context.Context, state *deploymentState) error {
-	provisioner := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejoRegistryProvisioner, resource.TypeHelmRelease)
+	provisioner := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejoRegistryProvisioner, resource.KindHelmRelease)
 	through := state.dependentSuspension.Plan.Through(provisioner)
-	listener := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseGitEventListener, resource.TypeHelmRelease)
+	listener := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseGitEventListener, resource.KindHelmRelease)
 	if err := validateForgejoSuspensions(state, through, listener); err != nil {
 		return err
 	}
@@ -156,7 +156,7 @@ func (o Orchestrator) prepareRegistryProvisioner(
 		return err
 	}
 
-	ref = resource.NewReference(state.bootstrapNamespace, infra.ResourceRegistryCredentials, resource.TypeForgejoRegistryCredentials)
+	ref = resource.NewReference(state.bootstrapNamespace, infra.ResourceRegistryCredentials, resource.KindForgejoRegistryCredentials)
 	if err := o.wait(ctx, ref, resource.ConditionReady, timeoutDependencyWait); err != nil {
 		return err
 	}
@@ -167,11 +167,11 @@ func (o Orchestrator) prepareRegistryProvisioner(
 func (o Orchestrator) prepareGitEventListener(ctx context.Context, state *deploymentState, listener resource.Reference) error {
 	if _, err := kubectl.Get(
 		ctx,
-		o.Runner, resource.TypeHelmRelease, infra.HelmReleaseGitEventListener,
+		o.Runner, resource.KindHelmRelease, infra.HelmReleaseGitEventListener,
 		kubectl.OptionNamespace, state.bootstrapNamespace,
 	); err == nil {
 		chart := state.bootstrapNamespace + "-" + infra.HelmReleaseGitEventListener
-		ref := resource.NewReference(state.bootstrapNamespace, chart, resource.TypeHelmChart)
+		ref := resource.NewReference(state.bootstrapNamespace, chart, resource.KindHelmChart)
 		if err = o.wait(ctx, ref, resource.ConditionExists, timeoutChartWait); err != nil {
 			return err
 		}
@@ -191,7 +191,7 @@ func (o Orchestrator) prepareGitEventListener(ctx context.Context, state *deploy
 func (o Orchestrator) verifyHandoff(ctx context.Context, namespace string) error {
 	raw, err := kubectl.Get(
 		ctx,
-		o.Runner, resource.TypeSecret, infra.SecretForgejoDockerConfig,
+		o.Runner, resource.KindSecret, infra.SecretForgejoDockerConfig,
 		kubectl.OptionNamespace, namespace, kubectl.OptionOutput, kubectl.OutputJSON,
 	)
 	if err != nil {

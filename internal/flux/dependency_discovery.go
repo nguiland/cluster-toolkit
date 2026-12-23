@@ -57,7 +57,7 @@ func (d *dependencyDiscovery) visit(ctx context.Context, ref resource.Reference)
 	if err != nil {
 		return err
 	}
-	if ref.Type == resource.TypeHelmRelease {
+	if ref.Kind == resource.KindHelmRelease {
 		dependencies, err = d.addOwnerPrerequisites(ctx, ref, raw, dependencies)
 		if err != nil {
 			return err
@@ -109,5 +109,5 @@ func managingKustomization(ref resource.Reference, raw []byte) (resource.Referen
 	if name == "" || namespace == "" {
 		return resource.Reference{}, false, fmt.Errorf("Incomplete Flux Kustomization labels on %s", ref)
 	}
-	return resource.NewReference(namespace, name, resource.TypeKustomization), true, nil
+	return resource.NewReference(namespace, name, resource.KindKustomization), true, nil
 }

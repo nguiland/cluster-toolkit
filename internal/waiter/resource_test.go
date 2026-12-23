@@ -56,13 +56,13 @@ printf '%s' "$WAITER_TEST_STATUS"
 	w := ResourceWaiter{Runner: execx.Runner{Kubectl: path}}
 	tests := []struct {
 		name      string
-		kind      resource.Type
+		kind      resource.Kind
 		condition string
 		raw       string
 		detail    string
 	}{
-		{"TektonTimestamp", resource.TypePipelineRun, resource.ConditionSucceeded, `{"status":{"conditions":[{"type":"Succeeded","status":"True","lastTransitionTime":"invalid"}]}}`, "invalid"},
-		{"FluxObservedGeneration", resource.TypeKustomization, resource.ConditionReady, `{"status":{"conditions":[{"type":"Ready","status":"True","observedGeneration":"invalid"}]}}`, "observedGeneration"},
+		{"TektonTimestamp", resource.KindPipelineRun, resource.ConditionSucceeded, `{"status":{"conditions":[{"type":"Succeeded","status":"True","lastTransitionTime":"invalid"}]}}`, "invalid"},
+		{"FluxObservedGeneration", resource.KindKustomization, resource.ConditionReady, `{"status":{"conditions":[{"type":"Ready","status":"True","observedGeneration":"invalid"}]}}`, "observedGeneration"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -85,7 +85,7 @@ func TestCheck_KubectlGetFails_ContinueWaiting(t *testing.T) {
 		t.Fatal(err)
 	}
 	w := ResourceWaiter{Runner: execx.Runner{Kubectl: path}}
-	ref := resource.NewReference("platform", "example", resource.TypePipelineRun)
+	ref := resource.NewReference("platform", "example", resource.KindPipelineRun)
 	ready, err := w.check(context.Background(), ref, resource.ConditionSucceeded)
 	if ready || err != nil {
 		t.Fatalf("ready = %v, error = %v; want pending without error", ready, err)

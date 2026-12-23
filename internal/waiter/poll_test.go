@@ -18,7 +18,7 @@ func TestPollCondition_CheckEventuallySucceeds_MarkTaskSucceeded(t *testing.T) {
 	ctx := WithMonitor(context.Background(), monitor)
 
 	attempts := 0
-	taskName := fmt.Sprintf("%s/%s/%s", infra.NamespaceKubeSystem, resource.TypeConfigMap, infra.ConfigMapCoreDNS)
+	taskName := fmt.Sprintf("%s/%s/%s", infra.NamespaceKubeSystem, resource.KindConfigMap.Lower(), infra.ConfigMapCoreDNS)
 	err := PollCondition(
 		ctx,
 		taskName,
@@ -51,7 +51,7 @@ func TestTrack_CallbackReturnsError_MarkTaskFailed(t *testing.T) {
 	ctx := WithMonitor(context.Background(), monitor)
 	wantErr := errors.New("rollout failed")
 
-	taskName := fmt.Sprintf("%s/%s/%s", infra.NamespaceKubeSystem, resource.TypeDeployment, infra.DeploymentCoreDNS)
+	taskName := fmt.Sprintf("%s/%s/%s", infra.NamespaceKubeSystem, resource.KindDeployment.Lower(), infra.DeploymentCoreDNS)
 	err := Track(
 		ctx,
 		taskName,

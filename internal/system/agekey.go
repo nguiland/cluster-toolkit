@@ -78,7 +78,7 @@ func installAgeKey(ctx context.Context, runner execx.Runner, key string) error {
 
 	data, err := kubectl.Create(
 		ctx,
-		runner, string(resource.TypeSecret), "generic", secretAgeKey,
+		runner, resource.KindSecret.Lower(), "generic", secretAgeKey,
 		kubectl.OptionNamespace, infra.NamespaceFluxSystem,
 		kubectl.OptionFromFile+"=identity.agekey="+tmpPath,
 		kubectl.OptionDryRun+"=client",
