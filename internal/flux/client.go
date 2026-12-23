@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/nguiland/cluster-toolkit/internal/execx"
+	"github.com/nguiland/cluster-toolkit/internal/flux/reconcile"
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/logx"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
@@ -20,13 +21,9 @@ func New(runner execx.Runner) Client {
 		Runner: runner,
 		Waiter: waiter.ResourceWaiter{
 			Runner: runner,
-			Poll:   intervalDefaultPoll,
+			Poll:   waiter.DefaultPollInterval,
 		},
 	}
-}
-
-func (c Client) Wait(ctx context.Context, ref resource.Reference, timeout string) error {
-	return c.Waiter.Wait(ctx, ref, resource.ConditionReady, timeout)
 }
 
 func (c Client) Ensure(ctx context.Context, ref resource.Reference, timeout string, optional bool) error {
@@ -46,5 +43,5 @@ func (c Client) Ensure(ctx context.Context, ref resource.Reference, timeout stri
 		return err
 	}
 
-	return c.ReconcileAndWait(ctx, ref, timeout)
+	return (reconcile.Reconciler{Runner: c.Runner, Poll: c.Waiter.Poll}).ReconcileAndWait(ctx, ref, timeout)
 }

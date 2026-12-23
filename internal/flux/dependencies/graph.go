@@ -1,4 +1,4 @@
-package flux
+package dependencies
 
 import (
 	"fmt"
@@ -7,9 +7,9 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 )
 
-type dependencyGraph map[resource.Reference][]resource.Reference
+type graph map[resource.Reference][]resource.Reference
 
-func (g dependencyGraph) levels() ([][]resource.Reference, error) {
+func (g graph) levels() ([][]resource.Reference, error) {
 	var refs []resource.Reference
 	for ref := range g {
 		refs = append(refs, ref)
@@ -21,7 +21,7 @@ func (g dependencyGraph) levels() ([][]resource.Reference, error) {
 	return g.orderLevels(refs)
 }
 
-func (g dependencyGraph) detectCycles(refs []resource.Reference) error {
+func (g graph) detectCycles(refs []resource.Reference) error {
 	detector := cycleDetector{graph: g, state: make(map[resource.Reference]int)}
 	for _, ref := range refs {
 		if err := detector.visit(ref); err != nil {
@@ -31,7 +31,7 @@ func (g dependencyGraph) detectCycles(refs []resource.Reference) error {
 	return nil
 }
 
-func (g dependencyGraph) orderLevels(refs []resource.Reference) ([][]resource.Reference, error) {
+func (g graph) orderLevels(refs []resource.Reference) ([][]resource.Reference, error) {
 	done := make(map[resource.Reference]bool)
 	var levels [][]resource.Reference
 	for len(done) < len(g) {
@@ -47,7 +47,7 @@ func (g dependencyGraph) orderLevels(refs []resource.Reference) ([][]resource.Re
 	return levels, nil
 }
 
-func (g dependencyGraph) nextLevel(refs []resource.Reference, done map[resource.Reference]bool) []resource.Reference {
+func (g graph) nextLevel(refs []resource.Reference, done map[resource.Reference]bool) []resource.Reference {
 	var level []resource.Reference
 	for _, ref := range refs {
 		if !done[ref] && g.prerequisitesDone(ref, done) {
@@ -57,7 +57,7 @@ func (g dependencyGraph) nextLevel(refs []resource.Reference, done map[resource.
 	return level
 }
 
-func (g dependencyGraph) prerequisitesDone(ref resource.Reference, done map[resource.Reference]bool) bool {
+func (g graph) prerequisitesDone(ref resource.Reference, done map[resource.Reference]bool) bool {
 	for _, dependency := range g[ref] {
 		if _, exists := g[dependency]; exists && !done[dependency] {
 			return false

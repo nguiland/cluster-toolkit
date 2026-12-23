@@ -1,4 +1,4 @@
-package flux
+package dependencies
 
 import (
 	"context"
@@ -12,35 +12,35 @@ import (
 
 type dependencyReader func(context.Context, resource.Reference) ([]byte, bool, error)
 
-func discoverDependencies(
+func discover(
 	ctx context.Context,
 	roots []resource.Reference,
 	read dependencyReader,
-) (dependencyGraph, []resource.Reference, error) {
-	discovery := dependencyDiscovery{
+) (graph, []resource.Reference, error) {
+	d := discovery{
 		read:  read,
-		graph: make(dependencyGraph),
+		graph: make(graph),
 		seen:  make(map[resource.Reference]bool),
 	}
 	for _, root := range roots {
-		if err := discovery.visit(ctx, root); err != nil {
+		if err := d.visit(ctx, root); err != nil {
 			return nil, nil, err
 		}
 	}
-	if _, err := discovery.graph.levels(); err != nil {
+	if _, err := d.graph.levels(); err != nil {
 		return nil, nil, err
 	}
-	return discovery.graph, discovery.missing, nil
+	return d.graph, d.missing, nil
 }
 
-type dependencyDiscovery struct {
+type discovery struct {
 	read    dependencyReader
-	graph   dependencyGraph
+	graph   graph
 	seen    map[resource.Reference]bool
 	missing []resource.Reference
 }
 
-func (d *dependencyDiscovery) visit(ctx context.Context, ref resource.Reference) error {
+func (d *discovery) visit(ctx context.Context, ref resource.Reference) error {
 	if d.seen[ref] {
 		return nil
 	}
@@ -72,7 +72,7 @@ func (d *dependencyDiscovery) visit(ctx context.Context, ref resource.Reference)
 	return nil
 }
 
-func (d *dependencyDiscovery) addOwnerPrerequisites(
+func (d *discovery) addOwnerPrerequisites(
 	ctx context.Context,
 	ref resource.Reference,
 	raw []byte,

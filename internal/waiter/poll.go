@@ -53,7 +53,7 @@ func PollCondition(
 	check func(context.Context) (bool, error),
 ) error {
 	if poll <= 0 {
-		poll = intervalDefaultPoll
+		poll = DefaultPollInterval
 	}
 
 	return Track(ctx, taskName, message, detail, func(ctx context.Context) error {

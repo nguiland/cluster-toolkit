@@ -1,4 +1,4 @@
-package flux
+package dependencies
 
 import (
 	"context"
@@ -20,7 +20,7 @@ func TestDependentPlan_DependenciesCrossNamespaces_ReturnTransitiveDependentsInO
 	provisioner := resource.NewReference("platform", "provisioner", resource.KindHelmRelease)
 	other := resource.NewReference("platform", "other", resource.KindHelmRelease)
 	unrelated := resource.NewReference("local", "unrelated", resource.KindHelmRelease)
-	all := dependencyGraph{
+	all := graph{
 		middle:      {root},
 		provisioner: {middle},
 		other:       {root},
@@ -49,7 +49,7 @@ func TestDependentPlan_DependenciesCrossNamespaces_ReturnTransitiveDependentsInO
 func TestDependentPlan_ReachableCycleExists_ReturnError(t *testing.T) {
 	root := resource.NewReference("platform", "forgejo", resource.KindHelmRelease)
 	consumer := resource.NewReference("local", "consumer", resource.KindHelmRelease)
-	_, err := dependentPlan(root, dependencyGraph{root: {consumer}, consumer: {root}})
+	_, err := dependentPlan(root, graph{root: {consumer}, consumer: {root}})
 	if err == nil || !strings.Contains(err.Error(), "dependency cycle") {
 		t.Fatalf("error = %v, want cycle", err)
 	}
@@ -91,9 +91,9 @@ func TestDependents_NamespacesAreDuplicatedOrCrossReferenced_ListOnceAndFollowDe
 	if err := os.WriteFile(path, []byte(script), 0755); err != nil {
 		t.Fatal(err)
 	}
-	client := New(execx.Runner{Kubectl: path})
+	coordinator := Coordinator{Runner: execx.Runner{Kubectl: path}}
 	root := resource.NewReference("platform", "forgejo", resource.KindHelmRelease)
-	plan, err := client.Dependents(context.Background(), root, "local", "platform", "local")
+	plan, err := coordinator.Dependents(context.Background(), root, "local", "platform", "local")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,10 +111,10 @@ func TestDependents_NamespacesAreDuplicatedOrCrossReferenced_ListOnceAndFollowDe
 }
 
 func TestDependents_SearchNamespaceIsBlank_ReturnError(t *testing.T) {
-	client := New(execx.Runner{Kubectl: filepath.Join(t.TempDir(), "missing-kubectl")})
+	coordinator := Coordinator{Runner: execx.Runner{Kubectl: filepath.Join(t.TempDir(), "missing-kubectl")}}
 	target := resource.NewReference("platform", "forgejo", resource.KindHelmRelease)
 	for _, namespace := range []string{"", " \t\n", "\u00a0"} {
-		_, err := client.Dependents(context.Background(), target, "local", namespace)
+		_, err := coordinator.Dependents(context.Background(), target, "local", namespace)
 		if err == nil || err.Error() != "HelmRelease search namespace cannot be empty" {
 			t.Errorf("namespace %q: error = %v, want namespace validation error", namespace, err)
 		}
@@ -138,14 +138,14 @@ func TestDependents_TargetIsKustomization_DiscoverDependentsAndDetectCycles(t *t
 		t.Fatal(err)
 	}
 	t.Setenv("FLUX_TEST_LOCAL", `{"items":[{"metadata":{"name":"middle","namespace":"local"},"spec":{"dependsOn":[{"name":"root","namespace":"platform"}]}}]}`)
-	client := New(execx.Runner{Kubectl: path})
+	coordinator := Coordinator{Runner: execx.Runner{Kubectl: path}}
 	root := resource.NewReference("platform", "root", resource.KindKustomization)
 	middle := resource.NewReference("local", "middle", resource.KindKustomization)
 	last := resource.NewReference("platform", "last", resource.KindKustomization)
 
 	t.Run("ordered dependents", func(t *testing.T) {
 		t.Setenv("FLUX_TEST_PLATFORM", `{"items":[{"metadata":{"name":"last","namespace":"platform"},"spec":{"dependsOn":[{"name":"middle","namespace":"local"}]}}]}`)
-		plan, err := client.Dependents(context.Background(), root, "local", "platform", "local")
+		plan, err := coordinator.Dependents(context.Background(), root, "local", "platform", "local")
 		want := []resource.Reference{middle, last}
 		if err != nil || !reflect.DeepEqual(plan.Ordered(), want) || !reflect.DeepEqual(plan.Through(last), want) {
 			t.Fatalf("ordered = %v, through = %v, error = %v; want %v", plan.Ordered(), plan.Through(last), err, want)
@@ -153,7 +153,7 @@ func TestDependents_TargetIsKustomization_DiscoverDependentsAndDetectCycles(t *t
 	})
 	t.Run("cycle", func(t *testing.T) {
 		t.Setenv("FLUX_TEST_PLATFORM", `{"items":[{"metadata":{"name":"root","namespace":"platform"},"spec":{"dependsOn":[{"name":"middle","namespace":"local"}]}}]}`)
-		_, err := client.Dependents(context.Background(), root, "local", "platform")
+		_, err := coordinator.Dependents(context.Background(), root, "local", "platform")
 		if err == nil || !strings.Contains(err.Error(), "dependency cycle") ||
 			!strings.Contains(err.Error(), root.String()) || !strings.Contains(err.Error(), middle.String()) {
 			t.Fatalf("error = %v, want cycle identifying both resources", err)
@@ -162,18 +162,18 @@ func TestDependents_TargetIsKustomization_DiscoverDependentsAndDetectCycles(t *t
 }
 
 func TestDependents_TargetKindIsUnsupported_ReturnError(t *testing.T) {
-	client := New(execx.Runner{Kubectl: filepath.Join(t.TempDir(), "missing-kubectl")})
+	coordinator := Coordinator{Runner: execx.Runner{Kubectl: filepath.Join(t.TempDir(), "missing-kubectl")}}
 	target := resource.NewReference("platform", "secret", resource.KindSecret)
-	_, err := client.Dependents(context.Background(), target, "platform")
+	_, err := coordinator.Dependents(context.Background(), target, "platform")
 	if err == nil || !strings.Contains(err.Error(), "Unsupported Flux dependent resource kind") {
 		t.Fatalf("error = %v, want unsupported kind error", err)
 	}
 }
 
 func TestDependents_KustomizationSearchNamespaceIsBlank_ReturnError(t *testing.T) {
-	client := New(execx.Runner{Kubectl: filepath.Join(t.TempDir(), "missing-kubectl")})
+	coordinator := Coordinator{Runner: execx.Runner{Kubectl: filepath.Join(t.TempDir(), "missing-kubectl")}}
 	target := resource.NewReference("platform", "root", resource.KindKustomization)
-	_, err := client.Dependents(context.Background(), target, "local", " ")
+	_, err := coordinator.Dependents(context.Background(), target, "local", " ")
 	if err == nil || err.Error() != "Kustomization search namespace cannot be empty" {
 		t.Fatalf("error = %v, want namespace validation error", err)
 	}

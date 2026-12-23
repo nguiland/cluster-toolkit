@@ -4,7 +4,7 @@ import "time"
 
 const (
 	timeoutDefaultWait  = 10 * time.Minute
-	intervalDefaultPoll = 2 * time.Second
+	DefaultPollInterval = 2 * time.Second
 )
 
 const (

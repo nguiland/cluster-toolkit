@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/nguiland/cluster-toolkit/internal/flux/dependencies"
+	"github.com/nguiland/cluster-toolkit/internal/flux/reconcile"
 	"github.com/nguiland/cluster-toolkit/internal/infra"
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
@@ -25,7 +27,7 @@ func (o Orchestrator) cleanupDeployment(state *deploymentState) error {
 func (o Orchestrator) prepareForgejo(ctx context.Context, environment string, state deploymentState) error {
 	release := resource.NewReference(state.bootstrapNamespace, infra.HelmReleaseForgejo, resource.KindHelmRelease)
 	bootstrap := resource.NewReference(state.namespace, infra.KustomizationForgejoReleases, resource.KindKustomization)
-	if err := o.Flux.WaitDependencies(ctx, release, bootstrap, timeoutDeploymentWait); err != nil {
+	if err := dependencies.New(o.Flux.Runner).Wait(ctx, release, bootstrap, timeoutDeploymentWait); err != nil {
 		return err
 	}
 
@@ -176,7 +178,7 @@ func (o Orchestrator) prepareGitEventListener(ctx context.Context, state *deploy
 			return err
 		}
 
-		if err = o.Flux.ReconcileAndWait(ctx, ref, timeoutChartWait); err != nil {
+		if err = (reconcile.Reconciler{Runner: o.Flux.Runner, Poll: o.Flux.Waiter.Poll}).ReconcileAndWait(ctx, ref, timeoutChartWait); err != nil {
 			return err
 		}
 	}

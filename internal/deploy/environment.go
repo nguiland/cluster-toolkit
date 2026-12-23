@@ -14,7 +14,7 @@ func (o Orchestrator) prepareEnvironment(ctx context.Context, environment, names
 	}
 
 	ref := resource.NewReference(infra.NamespaceFluxSystem, infra.KustomizationNamespace, resource.KindKustomization)
-	if err := o.Flux.Wait(ctx, ref, timeoutDeploymentWait); err != nil {
+	if err := o.Flux.Waiter.Wait(ctx, ref, resource.ConditionReady, timeoutDeploymentWait); err != nil {
 		return err
 	}
 

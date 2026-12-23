@@ -1,4 +1,4 @@
-package flux
+package reconcile
 
 import (
 	"context"
@@ -66,8 +66,7 @@ esac
 	if err := os.WriteFile(path, []byte(script), 0755); err != nil {
 		t.Fatal(err)
 	}
-	client := New(execx.Runner{Kubectl: path})
-	client.Waiter.Poll = 10 * time.Millisecond
+	client := Reconciler{Runner: execx.Runner{Kubectl: path}, Poll: 10 * time.Millisecond}
 	ref := resource.NewReference("local", "example", kind)
 	if err := client.ReconcileAndWait(context.Background(), ref, "2s"); err != nil {
 		t.Fatal(err)
@@ -77,7 +76,7 @@ esac
 	}
 }
 
-func TestWaitReconciliation_RequestIsReplacedOrFails_ReturnError(t *testing.T) {
+func TestWait_RequestIsReplacedOrFails_ReturnError(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("test kubectl uses a shell script")
 	}
@@ -85,7 +84,7 @@ func TestWaitReconciliation_RequestIsReplacedOrFails_ReturnError(t *testing.T) {
 	if err := os.WriteFile(path, []byte("#!/bin/sh\nprintf '%s\\n' \"$RECONCILE_TEST_RAW\"\n"), 0755); err != nil {
 		t.Fatal(err)
 	}
-	client := New(execx.Runner{Kubectl: path})
+	client := Reconciler{Runner: execx.Runner{Kubectl: path}, Poll: 10 * time.Millisecond}
 	ref := resource.NewReference("local", "common", resource.KindKustomization)
 	for _, tt := range []struct {
 		name string
@@ -100,7 +99,7 @@ func TestWaitReconciliation_RequestIsReplacedOrFails_ReturnError(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv("RECONCILE_TEST_RAW", tt.raw)
-			err := client.waitReconciliation(context.Background(), ref, "request", "1s")
+			err := client.wait(context.Background(), ref, "request", "1s")
 			if err == nil || !strings.Contains(err.Error(), tt.want) {
 				t.Fatalf("error = %v, want %q", err, tt.want)
 			}

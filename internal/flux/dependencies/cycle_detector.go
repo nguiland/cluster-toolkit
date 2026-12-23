@@ -1,4 +1,4 @@
-package flux
+package dependencies
 
 import (
 	"fmt"
@@ -8,7 +8,7 @@ import (
 )
 
 type cycleDetector struct {
-	graph dependencyGraph
+	graph graph
 	state map[resource.Reference]int
 	path  []resource.Reference
 }

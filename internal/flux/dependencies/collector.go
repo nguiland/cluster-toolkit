@@ -1,4 +1,4 @@
-package flux
+package dependencies
 
 import (
 	"encoding/json"
@@ -11,6 +11,11 @@ import (
 	sourcev1 "github.com/fluxcd/source-controller/api/v1"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 )
+
+type collector struct {
+	ref          resource.Reference
+	dependencies []resource.Reference
+}
 
 func dependsOnReferences(ref resource.Reference, items []meta.DependencyReference) ([]resource.Reference, error) {
 	var dependencies []resource.Reference
@@ -34,16 +39,11 @@ func declaredDependencies(ref resource.Reference, raw []byte) ([]resource.Refere
 	if ref.Kind == resource.KindSecret || ref.Kind == resource.KindConfigMap {
 		return nil, nil
 	}
-	collector := dependencyCollector{ref: ref}
+	collector := collector{ref: ref}
 	if err := collector.collect(raw); err != nil {
 		return nil, err
 	}
 	return collector.dependencies, nil
-}
-
-type dependencyCollector struct {
-	ref          resource.Reference
-	dependencies []resource.Reference
 }
 
 func decodeAndCollect[T any](ref resource.Reference, raw []byte, collect func(T) error) error {
@@ -54,7 +54,7 @@ func decodeAndCollect[T any](ref resource.Reference, raw []byte, collect func(T)
 	return collect(object)
 }
 
-func (c *dependencyCollector) collect(raw []byte) error {
+func (c *collector) collect(raw []byte) error {
 	switch c.ref.Kind {
 	case resource.KindKustomization:
 		return decodeAndCollect(c.ref, raw, c.collectKustomization)
@@ -75,7 +75,7 @@ func (c *dependencyCollector) collect(raw []byte) error {
 	}
 }
 
-func (c *dependencyCollector) collectGitRepository(object sourcev1.GitRepository) error {
+func (c *collector) collectGitRepository(object sourcev1.GitRepository) error {
 	var verify *meta.LocalObjectReference
 	if object.Spec.Verification != nil {
 		verify = &object.Spec.Verification.SecretRef
@@ -83,7 +83,7 @@ func (c *dependencyCollector) collectGitRepository(object sourcev1.GitRepository
 	return c.addSecrets(object.Spec.SecretRef, verify)
 }
 
-func (c *dependencyCollector) collectOCIRepository(object sourcev1.OCIRepository) error {
+func (c *collector) collectOCIRepository(object sourcev1.OCIRepository) error {
 	var verify *meta.LocalObjectReference
 	if object.Spec.Verify != nil {
 		verify = object.Spec.Verify.SecretRef
@@ -91,20 +91,20 @@ func (c *dependencyCollector) collectOCIRepository(object sourcev1.OCIRepository
 	return c.addSecrets(object.Spec.SecretRef, object.Spec.CertSecretRef, verify)
 }
 
-func (c *dependencyCollector) collectHelmRepository(object sourcev1.HelmRepository) error {
+func (c *collector) collectHelmRepository(object sourcev1.HelmRepository) error {
 	return c.addSecrets(object.Spec.SecretRef, object.Spec.CertSecretRef)
 }
 
-func (c *dependencyCollector) collectBucket(object sourcev1.Bucket) error {
+func (c *collector) collectBucket(object sourcev1.Bucket) error {
 	return c.addSecrets(object.Spec.SecretRef, object.Spec.CertSecretRef)
 }
 
-func (c *dependencyCollector) collectHelmChart(object sourcev1.HelmChart) error {
+func (c *collector) collectHelmChart(object sourcev1.HelmChart) error {
 	source := object.Spec.SourceRef
 	return c.addKind(source.Kind, source.Name, "")
 }
 
-func (c *dependencyCollector) collectKustomization(object kustomizev1.Kustomization) error {
+func (c *collector) collectKustomization(object kustomizev1.Kustomization) error {
 	if err := c.addDependsOn(object.Spec.DependsOn); err != nil {
 		return err
 	}
@@ -127,7 +127,7 @@ func (c *dependencyCollector) collectKustomization(object kustomizev1.Kustomizat
 	return nil
 }
 
-func (c *dependencyCollector) collectHelmRelease(object helmv2.HelmRelease) error {
+func (c *collector) collectHelmRelease(object helmv2.HelmRelease) error {
 	if err := c.addDependsOn(object.Spec.DependsOn); err != nil {
 		return err
 	}
@@ -151,7 +151,7 @@ func (c *dependencyCollector) collectHelmRelease(object helmv2.HelmRelease) erro
 	return nil
 }
 
-func (c *dependencyCollector) addDependsOn(items []meta.DependencyReference) error {
+func (c *collector) addDependsOn(items []meta.DependencyReference) error {
 	for _, item := range items {
 		if item.ReadyExpr != "" {
 			return fmt.Errorf("Custom dependency readiness expressions are unsupported for %s", c.ref)
@@ -165,7 +165,7 @@ func (c *dependencyCollector) addDependsOn(items []meta.DependencyReference) err
 	return nil
 }
 
-func (c *dependencyCollector) addSecrets(items ...*meta.LocalObjectReference) error {
+func (c *collector) addSecrets(items ...*meta.LocalObjectReference) error {
 	for _, item := range items {
 		if item != nil && item.Name != "" {
 			if err := c.add(resource.KindSecret, item.Name, ""); err != nil {
@@ -176,7 +176,7 @@ func (c *dependencyCollector) addSecrets(items ...*meta.LocalObjectReference) er
 	return nil
 }
 
-func (c *dependencyCollector) addKind(kind, name, namespace string) error {
+func (c *collector) addKind(kind, name, namespace string) error {
 	resourceKind := resource.Kind(kind)
 	switch resourceKind {
 	case resource.KindGitRepository, resource.KindOCIRepository, resource.KindHelmRepository,
@@ -187,7 +187,7 @@ func (c *dependencyCollector) addKind(kind, name, namespace string) error {
 	return c.add(resourceKind, name, namespace)
 }
 
-func (c *dependencyCollector) add(kind resource.Kind, name, namespace string) error {
+func (c *collector) add(kind resource.Kind, name, namespace string) error {
 	if name == "" {
 		return fmt.Errorf("Dependency of %s has no name", c.ref)
 	}

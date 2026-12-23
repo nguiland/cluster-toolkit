@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/nguiland/cluster-toolkit/internal/flux/dependencies"
+	"github.com/nguiland/cluster-toolkit/internal/flux/reconcile"
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -20,7 +22,7 @@ type resourceSuspension struct {
 
 // DependentSuspension tracks the plan and suspension state observed by SuspendDependents.
 type DependentSuspension struct {
-	Plan                DependentPlan
+	Plan                dependencies.DependentPlan
 	suspended           map[resource.Reference]string
 	previouslySuspended map[resource.Reference]bool
 }
@@ -32,7 +34,7 @@ func (c Client) SuspendDependents(
 	target resource.Reference,
 	namespaces ...string,
 ) (DependentSuspension, error) {
-	plan, err := c.Dependents(ctx, target, namespaces...)
+	plan, err := (dependencies.Coordinator{Runner: c.Runner}).Dependents(ctx, target, namespaces...)
 	if err != nil {
 		return DependentSuspension{}, err
 	}
@@ -108,11 +110,11 @@ func (c Client) Resume(ctx context.Context, ref resource.Reference, uid string) 
 			return err
 		}
 	}
-	return c.Reconcile(ctx, ref)
+	return (reconcile.Reconciler{Runner: c.Runner}).Reconcile(ctx, ref)
 }
 
 func (c Client) readSuspension(ctx context.Context, ref resource.Reference) (resourceSuspension, error) {
-	if err := validateDependentKind(ref.Kind); err != nil {
+	if err := dependencies.ValidateDependentKind(ref.Kind); err != nil {
 		return resourceSuspension{}, fmt.Errorf("Cannot change suspension of %s: %w", ref, err)
 	}
 	if ref.Name == "" || ref.Namespace == "" {

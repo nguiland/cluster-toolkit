@@ -1,4 +1,4 @@
-package flux
+package dependencies
 
 import (
 	"context"
@@ -13,7 +13,7 @@ import (
 )
 
 type DependentPlan struct {
-	graph   dependencyGraph
+	graph   graph
 	ordered []resource.Reference
 }
 
@@ -31,8 +31,8 @@ type dependentList struct {
 // Dependents follows dependsOn references to find transitive, same-kind Flux
 // dependents among resources in the supplied namespaces. The target must be a
 // HelmRelease or Kustomization.
-func (c Client) Dependents(ctx context.Context, target resource.Reference, namespaces ...string) (DependentPlan, error) {
-	if err := validateDependentKind(target.Kind); err != nil {
+func (c Coordinator) Dependents(ctx context.Context, target resource.Reference, namespaces ...string) (DependentPlan, error) {
+	if err := ValidateDependentKind(target.Kind); err != nil {
 		return DependentPlan{}, err
 	}
 	if target.Name == "" || target.Namespace == "" || len(namespaces) == 0 {
@@ -50,7 +50,7 @@ func (c Client) Dependents(ctx context.Context, target resource.Reference, names
 	return dependentPlan(target, graph)
 }
 
-func validateDependentKind(kind resource.Kind) error {
+func ValidateDependentKind(kind resource.Kind) error {
 	switch kind {
 	case resource.KindHelmRelease, resource.KindKustomization:
 		return nil
@@ -59,12 +59,12 @@ func validateDependentKind(kind resource.Kind) error {
 	}
 }
 
-func (c Client) collectDependencies(
+func (c Coordinator) collectDependencies(
 	ctx context.Context,
 	kind resource.Kind,
 	namespaces []string,
-) (dependencyGraph, error) {
-	graph := make(dependencyGraph)
+) (graph, error) {
+	graph := make(graph)
 	seen := make(map[string]bool)
 	for _, namespace := range namespaces {
 		if seen[namespace] {
@@ -78,11 +78,11 @@ func (c Client) collectDependencies(
 	return graph, nil
 }
 
-func (c Client) addDependencies(
+func (c Coordinator) addDependencies(
 	ctx context.Context,
 	namespace string,
 	kind resource.Kind,
-	graph dependencyGraph,
+	graph graph,
 ) error {
 	raw, err := kubectl.Get(ctx, c.Runner, kind,
 		kubectl.OptionNamespace, namespace, kubectl.OptionOutput, kubectl.OutputJSON)
@@ -107,10 +107,10 @@ func (c Client) addDependencies(
 	return nil
 }
 
-func dependentPlan(target resource.Reference, graph dependencyGraph) (DependentPlan, error) {
-	reverse := reverseDependencies(graph)
+func dependentPlan(target resource.Reference, g graph) (DependentPlan, error) {
+	reverse := reverseDependencies(g)
 	reachable := reachableDependents(target, reverse)
-	subgraph := dependentSubgraph(graph, reachable)
+	subgraph := dependentSubgraph(g, reachable)
 	levels, err := subgraph.levels()
 	if err != nil {
 		return DependentPlan{}, err
@@ -126,9 +126,9 @@ func dependentPlan(target resource.Reference, graph dependencyGraph) (DependentP
 	return plan, nil
 }
 
-func reverseDependencies(graph dependencyGraph) dependencyGraph {
-	reverse := make(dependencyGraph)
-	for ref, dependencies := range graph {
+func reverseDependencies(g graph) graph {
+	reverse := make(graph)
+	for ref, dependencies := range g {
 		for _, dependency := range dependencies {
 			reverse[dependency] = append(reverse[dependency], ref)
 		}
@@ -136,7 +136,7 @@ func reverseDependencies(graph dependencyGraph) dependencyGraph {
 	return reverse
 }
 
-func reachableDependents(target resource.Reference, reverse dependencyGraph) map[resource.Reference]bool {
+func reachableDependents(target resource.Reference, reverse graph) map[resource.Reference]bool {
 	reachable := map[resource.Reference]bool{target: true}
 	queue := []resource.Reference{target}
 	for len(queue) > 0 {
@@ -152,11 +152,11 @@ func reachableDependents(target resource.Reference, reverse dependencyGraph) map
 	return reachable
 }
 
-func dependentSubgraph(graph dependencyGraph, reachable map[resource.Reference]bool) dependencyGraph {
-	subgraph := make(dependencyGraph)
+func dependentSubgraph(g graph, reachable map[resource.Reference]bool) graph {
+	subgraph := make(graph)
 	for ref := range reachable {
 		subgraph[ref] = nil
-		for _, dependency := range graph[ref] {
+		for _, dependency := range g[ref] {
 			if reachable[dependency] {
 				subgraph[ref] = append(subgraph[ref], dependency)
 			}

@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/nguiland/cluster-toolkit/internal/execx"
-	"github.com/nguiland/cluster-toolkit/internal/flux"
+	"github.com/nguiland/cluster-toolkit/internal/flux/reconcile"
 	"github.com/nguiland/cluster-toolkit/internal/infra"
 	"github.com/nguiland/cluster-toolkit/internal/kubectl"
 	"github.com/nguiland/cluster-toolkit/internal/logx"
@@ -195,7 +195,7 @@ func (d DockerDesktop) ensureCoreDNSForward(
 	}
 
 	common := resource.NewReference(infra.NamespaceLocal, infra.KustomizationCommon, resource.KindKustomization)
-	if err := flux.New(d.Runner).Reconcile(ctx, common); err != nil {
+	if err := (reconcile.Reconciler{Runner: d.Runner}).Reconcile(ctx, common); err != nil {
 		return err
 	}
 
