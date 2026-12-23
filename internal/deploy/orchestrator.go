@@ -11,7 +11,7 @@ import (
 type Orchestrator struct {
 	Runner    execx.Runner
 	Flux      flux.Client
-	Pipelines pipeline.Runner
+	Pipelines pipeline.Client
 	Forgejo   forgejo.Client
 	cfg       config.Config
 }
@@ -20,8 +20,8 @@ func New(cfg config.Config, runner execx.Runner) Orchestrator {
 	return Orchestrator{
 		Runner: runner,
 		Flux:   flux.New(runner),
-		Pipelines: pipeline.Runner{
-			Cmd:            runner,
+		Pipelines: pipeline.Client{
+			Runner:         runner,
 			MonitorEnabled: cfg.WaitResourceAnimate,
 		},
 		Forgejo: forgejo.Client{Runner: runner},

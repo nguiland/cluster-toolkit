@@ -2,8 +2,8 @@ package pipeline
 
 import "github.com/nguiland/cluster-toolkit/internal/execx"
 
-type Runner struct {
-	Cmd            execx.Runner
+type Client struct {
+	Runner         execx.Runner
 	MonitorEnabled bool
 	ManifestRoot   string
 }

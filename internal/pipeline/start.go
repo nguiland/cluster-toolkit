@@ -11,14 +11,14 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 )
 
-func (r Runner) Start(
+func (c Client) Start(
 	ctx context.Context,
 	namespace string,
 	bootstrapNamespace string,
 	manifestRelativePath string,
 	organization string,
 ) (string, error) {
-	path, err := r.manifest(manifestRelativePath)
+	path, err := c.manifest(manifestRelativePath)
 	if err != nil {
 		return "", err
 	}
@@ -55,7 +55,7 @@ func (r Runner) Start(
 
 	out, err := kubectl.Create(
 		ctx,
-		r.Cmd,
+		c.Runner,
 		kubectl.OptionFilename,
 		tmpPath,
 		kubectl.OptionOutput,

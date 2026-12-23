@@ -9,7 +9,7 @@ import (
 	"github.com/nguiland/cluster-toolkit/internal/resource"
 )
 
-func (r Runner) manifest(relativePath string) (string, error) {
+func (c Client) manifest(relativePath string) (string, error) {
 	clean := filepath.Clean(relativePath)
 
 	if clean == "." ||
@@ -19,7 +19,7 @@ func (r Runner) manifest(relativePath string) (string, error) {
 		return "", fmt.Errorf("Invalid %s manifest path: %s", resource.KindPipelineRun.Lower(), relativePath)
 	}
 
-	root := r.ManifestRoot
+	root := c.ManifestRoot
 
 	if root == "" {
 		var err error

@@ -26,14 +26,14 @@ type runResult struct {
 	err  error
 }
 
-func (r Runner) RunMany(ctx context.Context, requests []Request) error {
+func (c Client) RunMany(ctx context.Context, requests []Request) error {
 	if len(requests) == 0 {
 		return nil
 	}
 
 	m := waiter.MonitorFromContext(ctx)
 
-	if m == nil && r.MonitorEnabled {
+	if m == nil && c.MonitorEnabled {
 		m = waiter.NewMonitor(true)
 		defer m.Close()
 
@@ -50,7 +50,7 @@ func (r Runner) RunMany(ctx context.Context, requests []Request) error {
 		go func(q Request) {
 			defer wg.Done()
 
-			ch <- r.runRequest(ctx, q, m)
+			ch <- c.runRequest(ctx, q, m)
 		}(q)
 	}
 
@@ -79,7 +79,7 @@ func (r Runner) RunMany(ctx context.Context, requests []Request) error {
 	return nil
 }
 
-func (r Runner) runRequest(
+func (c Client) runRequest(
 	ctx context.Context,
 	request Request,
 	monitor *waiter.Monitor,
@@ -93,7 +93,7 @@ func (r Runner) runRequest(
 		monitor.Begin(label, fmt.Sprintf("creating %s", resource.KindPipelineRun))
 	}
 
-	name, err := r.Start(
+	name, err := c.Start(
 		ctx,
 		request.Namespace,
 		request.BootstrapNamespace,
@@ -118,7 +118,7 @@ func (r Runner) runRequest(
 		Name:      name,
 	}
 
-	err = r.WaitTask(ctx, key, label)
+	err = c.WaitTask(ctx, key, label)
 
 	if monitor != nil {
 		monitor.Complete(label, err)
@@ -127,14 +127,14 @@ func (r Runner) runRequest(
 	return runResult{name: label, err: err}
 }
 
-func (r Runner) Run(
+func (c Client) Run(
 	ctx context.Context,
 	namespace string,
 	bootstrapNamespace string,
 	manifestRelativePath string,
 	organization string,
 ) error {
-	return r.RunMany(ctx, []Request{
+	return c.RunMany(ctx, []Request{
 		{
 			Namespace:            namespace,
 			BootstrapNamespace:   bootstrapNamespace,

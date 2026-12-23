@@ -47,8 +47,8 @@ func executePipeline(
 		)
 	}
 
-	return (pipeline.Runner{
-		Cmd:            runner,
+	return (pipeline.Client{
+		Runner:         runner,
 		MonitorEnabled: cfg.WaitResourceAnimate,
 	}).Run(ctx, args[0], args[1], args[2], args[3])
 }

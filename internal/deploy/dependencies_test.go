@@ -377,6 +377,6 @@ esac
 	runner := execx.Runner{Kubectl: path}
 	return Orchestrator{
 		Flux:      flux.New(runner),
-		Pipelines: pipeline.Runner{Cmd: runner, ManifestRoot: dir},
+		Pipelines: pipeline.Client{Runner: runner, ManifestRoot: dir},
 	}, dir
 }

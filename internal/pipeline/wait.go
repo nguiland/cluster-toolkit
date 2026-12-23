@@ -12,17 +12,17 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 )
 
-func (r Runner) Wait(ctx context.Context, key types.NamespacedName) error {
-	return r.WaitTask(ctx, key, "")
+func (c Client) Wait(ctx context.Context, key types.NamespacedName) error {
+	return c.WaitTask(ctx, key, "")
 }
 
-func (r Runner) WaitTask(
+func (c Client) WaitTask(
 	ctx context.Context,
 	key types.NamespacedName,
 	taskName string,
 ) error {
 	w := waiter.ResourceWaiter{
-		Runner:   r.Cmd,
+		Runner:   c.Runner,
 		Poll:     intervalPipelinePoll,
 		TaskName: taskName,
 	}
@@ -37,7 +37,7 @@ func (r Runner) WaitTask(
 	)
 
 	if err != nil {
-		r.logFailureDetails(key)
+		c.logFailureDetails(key)
 
 		return fmt.Errorf("%s %s failed or timed out: %w", resource.KindPipelineRun, key.Name, err)
 	}
@@ -47,10 +47,10 @@ func (r Runner) WaitTask(
 	return nil
 }
 
-func (r Runner) logFailureDetails(key types.NamespacedName) {
+func (c Client) logFailureDetails(key types.NamespacedName) {
 	details, err := kubectl.Describe(
 		context.Background(),
-		r.Cmd,
+		c.Runner,
 		resource.KindPipelineRun,
 		key.Name,
 		kubectl.OptionNamespace,
